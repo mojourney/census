@@ -1,0 +1,1 @@
+- **git in the image has its own libcurl.** Clones and fetches over HTTPS no longer use the pixi environment's libcurl, and the image keeps libbrotlienc for brotli-mojo 0.3.0 (#332).
