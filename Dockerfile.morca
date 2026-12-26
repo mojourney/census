@@ -1,6 +1,5 @@
 # morca's default project image (morca aws push), plus the CA certificates at
-# the paths libcurl, OpenSSL and flare look in. Drop this file once
-# objectstore-mojo reads SSL_CERT_FILE and the system bundle.
+# the paths OpenSSL (objectstore's TLS too) and flare look in.
 # The image `morca aws push` builds for a project that added morca with
 # `pixi shelf add morca-mojo`: its own `morca` (bin/scheduler.mojo, the two
 # lines calling morca.command), its apps (every other bin/*.mojo, at
@@ -75,19 +74,18 @@ RUN for b in /out/bin/multicall-*; do objcopy --compress-debug-sections=zlib "$b
 # Only the pixi environment's libraries the binaries link or dlopen: libpq
 # (postgres), flare's shims (morca ui, apps), liblake (morca.tables: the
 # lake's iceberg and parquet), and every tin's shim, such as
-# objectstore's and the codecs' (zstd, for Iceberg writes), and libbrotlienc,
-# which brotli-mojo dlopens itself, without a shim, from 0.3.0 on; and
+# the codecs' (zstd, for Iceberg writes), and libbrotlienc, which
+# brotli-mojo dlopens itself, without a shim, from 0.3.0 on; and
 # llvm-symbolizer, which Mojo's runtime runs to name a crash's frames, with
 # what it links. Stripped of their symbol tables (libstdc++: 23.6 MB, 2.7
-# stripped). Not conda's libpsl, which brings ICU (36 MB) and which libcurl
-# alone links: the image has Debian's libpsl5. libpq once, with its two
-# names as links. OpenSSL stays conda's: libcurl and libpq need 3.2.
+# stripped). libpq once, with its two names as links. OpenSSL is conda's:
+# libpq needs 3.2, and objectstore's TLS (evloop) loads it too.
 RUN env=/src/project/.pixi/envs/default && mkdir -p /out/lib /out/libexec \
     && cp -L $env/bin/llvm-symbolizer /out/libexec/ \
     && loaded=$(ls $env/lib/libflare_*.so $env/lib/lib*mojo*.so $env/lib/liblake.so 2>/dev/null) \
     && loaded="$loaded $(ls $env/lib/libbrotlienc.so.1 2>/dev/null || true)" \
     && ldd /out/bin/* /out/pipelines/* /out/libexec/* $loaded $env/lib/libpq.so.5 2> /dev/null \
-        | awk -v e="$env" '$3 ~ "^"e {print $3}' | grep -v -e '/libicu' -e '/libpsl' -e '/libpq\.' \
+        | awk -v e="$env" '$3 ~ "^"e {print $3}' | grep -v '/libpq\.' \
         | sort -u | xargs -r cp -L -t /out/lib \
     && cp -L -t /out/lib $loaded \
     && pq=$(basename $(readlink -f $env/lib/libpq.so.5)) && cp -L $env/lib/$pq /out/lib/ \
@@ -151,17 +149,16 @@ RUN cd /usr/src/git-$GIT_VERSION \
     && ln -s ../libexec/git/git /opt/morca/bin/git
 
 FROM debian:bookworm-slim
-# libpsl5 for conda's libcurl, which objectstore's shim links (see above).
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates libpsl5 \
+RUN apt-get update && apt-get install -y --no-install-recommends tzdata ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/lib /opt/morca/lib
 COPY --from=build /out/bin /opt/morca/bin
 COPY --from=build /out/pipelines /opt/morca/pipelines
 COPY --from=build /out/libexec /opt/morca/libexec
 COPY --from=git /opt/morca /opt/morca
-# libcurl (objectstore) and OpenSSL (flare) look for CA certificates under
-# the build environment's prefix, compiled in when conda relocated them, so
-# keep that directory at the same path.
+# OpenSSL (objectstore, flare) looks for CA certificates under the build
+# environment's prefix, compiled in when conda relocated it, so keep that
+# directory at the same path.
 COPY --from=build /src/project/.pixi/envs/default/ssl /src/project/.pixi/envs/default/ssl
 # gharchive's fetch hands flare $CONDA_PREFIX/ssl/cacert.pem, and
 # CONDA_PREFIX is /opt/morca here.
