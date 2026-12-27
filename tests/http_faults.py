@@ -29,8 +29,13 @@ COUNTS = {}
 LOCK = threading.Lock()
 
 
+# The body repeats every 251 bytes. Computing it byte by byte took longer than
+# the 0.5 s of silence the tests allow, on some runs.
+PERIOD = bytes((7 * i + 3) % 251 for i in range(251))
+
+
 def body(n):
-    return bytes((7 * i + 3) % 251 for i in range(n))
+    return (PERIOD * (n // 251 + 1))[:n]
 
 
 def bump(key):
