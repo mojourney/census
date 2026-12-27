@@ -28,6 +28,7 @@ comptime REPO_VERSIONS = "mojo.repo_versions"
 comptime REPO_DEPS = "mojo.repo_deps"
 comptime DEP_FORKS = "mojo.dep_forks"
 comptime DEP_NAMES = "mojo.dep_names"
+comptime FORGE_PACKAGES = "mojo.forge_packages"
 comptime CANDIDATES = "gharchive.candidates"
 comptime REPO_HOUR = "gharchive.repo_hour"
 comptime GH_RELEASES = "gharchive.releases"
@@ -871,6 +872,32 @@ def dep_forks_schema() raises -> Schema:
 
 def dep_names_schema() raises -> Schema:
     return Schema.parse(DEP_NAMES_SCHEMA)
+
+
+comptime FORGE_PACKAGES_SCHEMA = (
+    '{"schema-id":0,"type":"struct","fields":['
+    '{"id":1,"name":"package","required":true,"type":"string"},'
+    '{"id":2,"name":"as_of","required":true,"type":"date"},'
+    '{"id":3,"name":"fetched_at","required":true,"type":"timestamptz"},'
+    '{"id":4,"name":"version","required":true,"type":"string"},'
+    '{"id":5,"name":"repo","required":false,"type":"string"},'
+    '{"id":6,"name":"summary","required":false,"type":"string"},'
+    '{"id":7,"name":"published_at","required":false,"type":"timestamptz"}]}'
+)
+"""The packages of the mojo-forge channel on prefix.dev (`forge.ForgePackage`),
+one row per package and day (mojo_forge), so a day's rows are the number of
+packages published there. `version` is the latest, `published_at` when a file
+of the package was last added, and `repo` the GitHub repository whose workflow
+published it, from the file's attestation; null without one."""
+
+
+def forge_packages_schema() raises -> Schema:
+    return Schema.parse(FORGE_PACKAGES_SCHEMA)
+
+
+def forge_packages_spec() raises -> PartitionSpec:
+    """By the month of `as_of`, as mojo.repo_stats."""
+    return _month_spec(2, "as_of_month")
 
 
 def checked_schema() raises -> Schema:

@@ -206,6 +206,13 @@ comptime HOW_PIPELINES = (
     " republishes.</li>"
     "<li><a href='"
     + MORCA_UI
+    + "/pipelines/mojo_forge' rel=noopener>mojo_forge</a> reads the packages of"
+    " <a href='https://prefix.dev/channels/mojo-forge' rel=noopener>mojo-forge</a>,"
+    " the community channel for Mojo packages, daily at 05:30 UTC into"
+    " <code>mojo.forge_packages</code>. A package belongs to the repo whose GitHub"
+    " workflow uploaded it, as its attestation says, whatever its name.</li>"
+    "<li><a href='"
+    + MORCA_UI
     + "/pipelines/mojo_issues' rel=noopener>mojo_issues</a> fetches each repo's new and"
     " changed issues and pull requests from the GitHub API into"
     " <code>mojo.issues</code>, daily at 08:00 UTC.</li>"

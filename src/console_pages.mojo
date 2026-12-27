@@ -141,7 +141,7 @@ def api_pages() -> List[SitePage]:
         SitePage(
             REPO_JSON,
             "One repo",
-            "One repo with its commits, migrations, monthly activity, releases, issues and similar repos.",
+            "One repo with its commits, migrations, monthly activity, releases, issues, mojo-forge packages and similar repos.",
             "",
         ),
         SitePage(

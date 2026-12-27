@@ -9,6 +9,7 @@ from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from flare.http import Request, Response, Router
 
 from checks import CheckRun
+from forge import ForgePackage, summarize_forge
 from console_ai import html_text
 from console_badge import BADGE_CACHE, BRAND_COLOR, MISSING_CACHE, Badge, badge_svg, text_width, version_badge, version_text
 from console_cache import Cache, RepoData
@@ -772,6 +773,52 @@ def test_growth_range() raises:
     assert_true("2025-06 to 2025-08" in three and not "2025-05" in three)
     # An unknown range is the default.
     assert_true("aria-current=true>Last 12 months</a>" in _body(_get(r, "/?range=5y")))
+
+
+def _forge_package(package: String, day: Int64) -> ForgePackage:
+    return ForgePackage(package, day, 0, "1.3.3", "acme/http", "", 0)
+
+
+def test_forge_packages() raises:
+    """A repo's packages on mojo-forge are linked from its page and in its
+    JSON, and the home page counts the channel's per day."""
+    var c = _cache()
+    c.ov.repos = len(c.libs)
+    c.ov.months = ["2026-11", "2026-12"]
+    for _ in range(2):
+        c.ov.lines_series.append(1)
+        c.ov.repos_series.append(1)
+        c.ov.commits_series.append(1)
+        c.ov.tool_none.append(1)
+        c.ov.tool_magic.append(1)
+        c.ov.tool_pixi.append(1)
+        c.ov.tool_bazel.append(1)
+        c.ov.tool_python.append(1)
+    # 2026-12-27 and the day after.
+    c.forge = summarize_forge([
+        _forge_package("acme-http", 20_814), _forge_package("acme-http", 20_815), _forge_package("acme-ws", 20_815),
+    ])
+    c.details["acme/http"] = RepoData()
+    c.details["acme/http"].forge = c.forge.latest.copy()
+    var r = _router_of(c^)
+    var page = _body(_get(r, "/repos/acme/http"))
+    assert_true(
+        "mojo-forge: <a href='https://prefix.dev/channels/mojo-forge/packages/acme-http' rel=noopener>acme-http 1.3.3 &#8599;</a>, "
+        "<a href='https://prefix.dev/channels/mojo-forge/packages/acme-ws' rel=noopener>" in page
+    )
+    assert_false("mojo-forge" in _body(_get(r, "/repos/acme/tomlkit")))
+    assert_true(
+        '"forge_packages":[{"name":"acme-http","version":"1.3.3",'
+        '"url":"https://prefix.dev/channels/mojo-forge/packages/acme-http"},' in _body(_get(r, "/api/repos/acme/http"))
+    )
+    assert_true('"forge_packages":[]' in _body(_get(r, "/api/repos/acme/tomlkit")))
+    var home = _body(_get(r, "/"))
+    assert_true("Packages on mojo-forge, 12-27 to 12-28" in home)
+    assert_true("</i>Packages <b>2</b>" in home)
+    # Before mojo_forge has run there is neither.
+    var before = _cache()
+    before.ov.repos = len(before.libs)
+    assert_false("mojo-forge" in _body(_get(_router_of(before^), "/")))
 
 
 def main() raises:
