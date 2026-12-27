@@ -6,6 +6,7 @@ from flare.http import Request, Response, internal_error, not_found, ok_json, re
 
 from days import day_text
 from deps import other_owners
+from forge import forge_url
 from incidental import is_incidental
 from jscan import micros_to_iso
 from committype import typed_commits
@@ -435,6 +436,13 @@ def repo_json(req: Request, c: Cache) raises -> Response:
                 out += ","
             first = False
             out.write('{"repo":', _q(n.repo), ',"score":', n.score, "}")
+        out += '],"forge_packages":['
+        for i in range(len(data.forge)):
+            ref p = data.forge[i]
+            out.write(
+                "," if i > 0 else "", '{"name":', _q(p.package), ',"version":', _q(p.version),
+                ',"url":', _q(forge_url(p.package)), "}",
+            )
         out.write(
             '],"similar_from":{"model":', _q(c.embed_model), ',"model_rev":', _q(c.embed_rev),
             ',"snapshot":', c.embed_snapshot, ',"categories_version":', CATEGORIES_VERSION, "}}",

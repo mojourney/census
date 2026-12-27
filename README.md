@@ -4,16 +4,17 @@
 
 The code behind [Mojourney: the Mojo ecosystem census](https://mojourney.dev).
 
-A lake of GitHub activity built on [magmalake](https://magmalake.org), and
+A lake of GitHub activity built on [magmalake](https://magmalake.dev), and
 a console that shows how Mojo repos have grown. Everything is Mojo, in
-one pixi project: five [morca](https://github.com/morca-dev/morca)
+one pixi project: [morca](https://github.com/morca-dev/morca)
 pipelines write Iceberg tables, the project's own `morca` schedules them,
 and a [flare](https://github.com/magmalake/flare_mlake) app reads the
 tables.
 
-It runs on AWS: the console is at <https://mojourney.dev>, and morca's UI,
-with every run, log and table, at <https://orca.mojourney.dev>. The
-[getting-started guide](https://mlake.dev/getting-started/) builds it two
+It runs on one Hetzner Cloud server, with its tables in Hetzner Object
+Storage: the console is at <https://mojourney.dev>, and morca's UI, with
+every run, log and table, at <https://orca.mojourney.dev>. The
+[getting-started guide](https://morca.dev/getting-started/) builds it two
 ways, with an agent from [PROMPT.md](PROMPT.md) or step by step.
 
 ```
@@ -206,6 +207,29 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   it in `mojo.dep_names` (asked again after 30 days, an error the next day,
   keeping its last answer): such a name, like `requests` or `sqlite`, is
   conda-forge's package and isn't matched.
+- **`pipelines/mojo_issues.mojo`**: daily at 08:00 UTC (daily partitions
+  from 2026-11-11), each repository's issues and pull requests from the
+  GitHub API into `mojo.issues`, one row each as GitHub had it last. A run
+  asks for what changed since the newest `updated_at` it has for the
+  repository, or for everything the first time, at most
+  `MOJO_ISSUES_MAX_PAGES` (100) pages of 100 a repository and run.
+- **`pipelines/activity_watch.mojo`**: daily at 05:15 Pacific, production
+  only. It writes nothing: it fails when `mojo.activity`'s newest day is more
+  than two days old, so the scheduler's run-failed alert says mojo_activity
+  has fallen behind.
+- **`pipelines/ballast.mojo`**: dev stack only, run by hand. It holds a set
+  amount of memory and cores, to check the memory morca learns to ask for.
+- **`pipelines/mojo_forge.mojo`**: daily at 05:30 UTC (daily partitions
+  from 2026-12-27), the packages of
+  [mojo-forge](https://prefix.dev/channels/mojo-forge), the community
+  channel for Mojo packages, from prefix.dev's GraphQL API into
+  `mojo.forge_packages`: one row per package and day (latest version,
+  summary, when first and last published), so a day's rows are the channel's size.
+  `repo` is the GitHub repository whose workflow uploaded the package's
+  latest file, from its attestation, not a match by name (`src/forge.mojo`):
+  the repo's page links to its packages, and the home page charts the count.
+  A rerun of a day replaces its rows. `tests/test_forge.mojo` tests it
+  without the network.
 - **`pipelines/mojo_embed.mojo`**: daily at 07:00 UTC (daily partitions
   from 2026-11-10), a sentence embedding of each repository's name,
   description and topics into `mojo.repo_embeddings` (384 float32 values,
@@ -274,7 +298,8 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   libraries, the ones with commits (`mojo.commits`), the stars gained and the
   libraries that gained the most (`mojo.repo_stats`' daily counts, Monday to
   Monday), the releases GH Archive has (listed, not counted: it has few) and
-  the Mojo versions repositories moved to (`src/ecosystem.mojo`), as the
+  the packages new or updated on mojo-forge (`mojo.forge_packages`)
+  (`src/ecosystem.mojo`), as the
   console counts them, a library without a description on GitHub with its
   README's first sentence (`src/readme.mojo`), into `digest.ecosystem`; `draft_issue` puts the two
   sections together as Markdown and HTML (`src/issue.mojo`) in
@@ -337,7 +362,7 @@ the census's own open work is in [this repository's issues](https://github.com/m
 
 ## Run it locally
 
-[Develop locally](https://mlake.dev/getting-started/develop) on mlake.dev
+[Develop locally](https://morca.dev/getting-started/develop) on morca.dev
 covers this section with timings, what needs the network, and how to try a
 change to morca, iceberg or parquet in the census before it is released. It
 builds for macOS arm64 and linux-aarch64 (`pixi.toml`'s platforms); there is
@@ -360,14 +385,14 @@ pixi run test       # version ordering, history and tag parsing, events, activit
 ### The console on the deployed data
 
 The quickest way to try a console change: build it and point it at the
-warehouse the AWS pipelines write. It only reads. The S3 client takes
-credentials from the environment, so export your AWS login first:
+warehouse the server's pipelines write. It only reads. The bucket is
+private, so put its S3 key in the environment first (`AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY`):
 
 ```sh
 pixi run build-console
-eval "$(aws configure export-credentials --profile <profile> --format env)"
-export AWS_REGION=us-east-2
-MORCA_WAREHOUSE=s3://mlake-public-617847241090/warehouse PORT=8080 pixi run ./build/console
+export AWS_REGION=nbg1 AWS_ENDPOINT_URL_S3=https://nbg1.your-objectstorage.com
+MORCA_WAREHOUSE=s3://census-mlake-dev/warehouse PORT=8080 pixi run ./build/console
 ```
 
 ### The pipelines on their own
@@ -398,6 +423,7 @@ MOJO_HISTORY_MAX_KB=100000 pixi run ./build/mojo_history run --partitions @all
 pixi run ./build/mojo_activity run --partitions 2024-06-12
 pixi run ./build/mojo_versions run --partitions @all
 pixi run ./build/mojo_stats run --partitions $(date +%F)   # GITHUB_TOKEN helps
+pixi run ./build/mojo_forge run --partitions $(date -u +%F)
 pixi run ./build/mojo_embed run --partitions $(date +%F)   # downloads the model once
 PORT=8080 pixi run ./build/console      # http://127.0.0.1:8080
 ```
@@ -559,8 +585,7 @@ written to `gharchive.events`, and the table isn't created if it is missing.
   counts the days named by the snapshots of the events or of
   `gharchive.repo_hour`, which gharchive commits either way.
 
-It is set in the environment of the server's gharchive pipeline (morca.toml's
-`env` is where it would go).
+It is off on the server: `morca.toml` sets it in gharchive's `env`.
 
 ### The morca way: Postgres, the scheduler and the UI
 
@@ -584,11 +609,14 @@ above, delete `build/warehouse` first), then backfill one day:
 pixi shell
 . scripts/env.sh
 for p in gharchive mojo_repos mojo_history mojo_activity mojo_stats; do ./build/morca locate build/$p --root .; done
-./build/morca register ./build/gharchive ./build/mojo_repos ./build/mojo_history ./build/mojo_activity ./build/mojo_stats
+./build/morca register --no-config ./build/gharchive ./build/mojo_repos ./build/mojo_history ./build/mojo_activity ./build/mojo_stats
 ./build/morca scheduler &                 # fires, senses, starts runs
 ./build/morca ui &                        # http://127.0.0.1:8270
 ./build/morca backfill gharchive 2024-06-12
 ```
+
+`--no-config` leaves out `morca.toml`, which has the server's settings: with it,
+gharchive would fill every day since 2023.
 
 The scheduler then runs gharchive for the day, which starts mojo_repos for
 the same day (sensor), whose snapshot of `mojo.repos` starts mojo_history
@@ -607,7 +635,7 @@ them first. To check them for that day once the limit has reset (an hour
 later), re-run the day, which already succeeded:
 
 ```sh
-./build/morca backfill --rerun mojo_repos 2024-06-12
+./build/morca backfill --rerun --allow-append mojo_repos 2024-06-12
 ```
 
 Set `GITHUB_TOKEN` to lift the limit. Stop everything with
@@ -619,11 +647,11 @@ Set `GITHUB_TOKEN` to lift the limit. Stop everything with
 (`max_runs`, fills, `DISTA_WORKER_SLOTS`, secrets), each setting with a
 comment. `Dockerfile.morca` puts it in the image at `/opt/morca/morca.toml`
 (`MORCA_CONFIG`), next to the pipelines (`MORCA_PIPELINES_DIR`), so on the
-server registering is `docker exec scheduler morca register` (morca after
-0.10.0). To change a setting: edit `morca.toml`, merge, deploy the new image,
-register again. `mojo_retool` has no schedule and runs only by hand, but it is in the file too, so registering keeps it available for a release's upgrade steps (`upgrade.toml`). `mojo_refresh` is in it with the others: registering it is all it needs, and from then on it reads, an hour at a time, every repository whose head moved, the backlog first.
+server registering is `docker exec scheduler morca register`, which a deploy
+that replaces the scheduler does by itself. To change a setting: edit
+`morca.toml`, merge, and deploy the new image. `mojo_retool` has no schedule and runs only by hand, but it is in the file too, so registering keeps it available for a release's upgrade steps (`upgrade.toml`). `mojo_refresh` is in it with the others: registering it is all it needs, and from then on it reads, an hour at a time, every repository whose head moved, the backlog first.
 
-### The dev stack
+### Releasing, and the dev stack
 
 morca's [dev stack](https://github.com/morca-dev/morca/blob/main/docs/hetzner.md#a-dev-stack)
 is a second, smaller server for trying a release or a deploy-script change
@@ -632,14 +660,13 @@ before production. Its scheduler reads `morca.dev.toml` (the image has it at
 pipelines, without fills or the bgent pool, so it never backfills from 2023.
 CI keeps the two files' pipelines the same.
 
-Both stacks' images come from the `dev` branch: a push to `dev` builds and
-pushes `ghcr.io/morca-dev/census:<short sha>` and `:dev`. main builds no image
-(`:latest` stays at main's last one, `c1f9fd7`). To release, bring `dev` up
-to main (`git push origin origin/main:dev`, or a merge of main into `dev` when
-it has commits of its own), deploy the short sha to the dev stack, then the
-same tag to production. To try a morca commit, pin it on `dev`
-(`morca-mojo = { git = ..., rev = "<sha>" }` in `pixi.toml`, then `pixi
-lock`) and push.
+Its server exists only while a release is being tried. A release's image is
+built from its tag (`ghcr.io/morca-dev/census:X.Y.Z`), checked on the dev stack
+and then promoted to production: [docs/releasing.md](docs/releasing.md) has the
+steps, and how to ship a commit without a release. A push to `dev` builds
+`ghcr.io/morca-dev/census:<short sha>` and `:dev`; main builds no image. To try
+a morca commit, pin it on `dev` (`morca-mojo = { git = ..., rev = "<sha>" }` in
+`pixi.toml`, then `pixi lock`) and push.
 
 ### A second machine
 
@@ -650,8 +677,8 @@ mojo_stats. The worker holds no database credentials and needs only outbound
 HTTPS to the UI and to the bucket, no inbound ports. The census ran it on
 "bgent", an Apple-silicon Mac running Docker: arm64 like the CAX21, so the same
 image. (morca's [docs/workers.md](https://github.com/morca-dev/morca/blob/main/docs/workers.md)
-and the [Workers page](https://mlake.dev/s/orca/docs/workers) cover the
-general case; remote workers need morca 0.14.0.) It did that while gharchive's
+and the [Workers page](https://morca.dev/docs/workers) cover the
+general case.) It did that while gharchive's
 backfill had the CAX21's cores; since 2026-11-09 they run on the server
 again, and this section is how to move them back.
 
@@ -698,15 +725,14 @@ docker run -d --name orca-worker --restart always \
 `--max-runs 3` lets the three pipelines run at once; the worker admits runs
 against its own host (its log says, for example, "grants up to 8 CPUs and
 11421 MB", less `MORCA_RESERVE_CPUS` and `MORCA_RESERVE_MEMORY_MB`).
-`MOJO_HISTORY_WORKDIR` keeps the clones on a volume. Check it in Ops › Workers
-(`/api/workers`): heartbeat, CPUs and memory.
+`MOJO_HISTORY_WORKDIR` keeps the clones on a volume. Check it in Ops › Pools
+(`/api/pools`): heartbeat, CPUs and memory.
 
 Limits: the worker must run the server's image tag, so deploy the server first
-and then restart the worker on the same tag; fills (`fills = "all"`) don't run
-on worker pools yet (morca #177), so use `morca backfill` for a pool; and a
+and then restart the worker on the same tag; and a
 pipeline that needs secrets needs `MORCA_SECRET_FETCH` on the worker (these
 three need none: mojo_history uses no token, and mojo_stats stays on the
-server). With morca main (0.15.0), `MORCA_WORKER_ADDR` serves the worker API on
+server). `MORCA_WORKER_ADDR` serves the worker API on
 a listener of its own, so slow page renders don't delay workers.
 
 ### Edge caching
@@ -775,7 +801,7 @@ mcp-publisher publish
 
 With `POSTHOG_KEY` set to a PostHog project key (`phc_...`, a public
 client-side key), every console page's `<head>` loads PostHog the way the
-magmalake.org website does: `array.js` and the events go through `/ph` on
+magmalake.dev website does: `array.js` and the events go through `/ph` on
 the page's own origin, with memory-only persistence (no cookies, no
 `localStorage`, so no consent banner), and `site: "mojourney"` registered on
 every event (morca's UI sends `site: "morca"`), so one PostHog project can hold
@@ -788,13 +814,10 @@ its id and no IP or person profile (`src/mcp_events.mojo`). The console doesn't 
 the `mojourney-ph` Cloudflare Worker in magmalake/magmalake.org does
 (`npx wrangler deploy -c worker/mojourney-ph/wrangler.jsonc`).
 
-On the Hetzner server the console is a morca-stack app, which gets its
-environment from `/etc/orca/app.env`. That file is written from
-`settings.env` and carries `MORCA_POSTHOG_KEY` across as `POSTHOG_KEY`
-(morca's `deploy/hetzner`, after morca 0.12.0). So set `POSTHOG_KEY=phc_...`
-in `hetzner.env` and run `./up.sh`, or add `MORCA_POSTHOG_KEY=phc_...` to
-`/etc/orca/settings.env` and run `morca-stack apply`. The same key also turns
-on morca's UI. Locally: `POSTHOG_KEY=phc_... PORT=8080 pixi run ./build/console`.
+On the server the console is a morca-stack app: `[apps.console]` in
+`morca.toml` has its `POSTHOG_KEY`, so a change to it ships with the image.
+morca's own UI takes the key from `POSTHOG_KEY` in the stack's `hetzner.env`.
+Locally: `POSTHOG_KEY=phc_... PORT=8080 pixi run ./build/console`.
 
 ### What a local run produced
 
@@ -819,24 +842,6 @@ committed, and the last run's snapshots. By hand:
 ./build/morca expire --all          # each table by its own policy
 ```
 
-## What's left for AWS
-
-Not done in this local run:
-
-- `morca aws up` (stack, hostnames for the UI and the console, Budgets
-  email), `morca aws push` (the linux-aarch64 image; `pixi.toml` already has
-  the platform, `postgresql` and `git`), `morca aws register --workers 0..4
-  gharchive mojo_repos mojo_history`, `morca aws app console`.
-- A `GITHUB_TOKEN` in Secrets Manager (`orca/github-token`) registered with
-  `--secret GITHUB_TOKEN=orca/github-token` for mojo_repos; with it the
-  check budget is 1000 a run. GitHub code search (finding `pixi.toml`s that
-  name Mojo directly) needs a token and isn't used.
-- Unset `GHARCHIVE_HOURS` and `MOJO_HISTORY_MAX_KB` on AWS (all 24 hours,
-  every repository); check the size of a day's run instance, since the
-  history step holds 50 repositories' rows and modular/modular is large.
-- Backfill one month (`./build/morca aws ...` then `morca backfill gharchive
-  2025-01-01..2025-01-31`) to see the cost, then the rest from 2023-01-01.
-  Note that recent hours of GH Archive carry much smaller payloads.
-- `mojo.repos` stars and forks are as of the day a repository was found;
-  `mojo.repo_stats` has them day by day from 2026-11-08, and `mojo.activity` day by day
-  from GH Archive.
+Stars and forks in `mojo.repos` are as of the day a repository was found;
+`mojo.repo_stats` has them day by day from 2026-11-08, and `mojo.activity` day
+by day from GH Archive.

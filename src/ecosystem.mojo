@@ -5,8 +5,8 @@ The facts are counted the way the console counts them, from the same
 readers, so the issue agrees with mojourney.dev: libraries under their
 current names (`model.libraries`), incidental Mojo repos left out
 (`incidental.is_incidental`), commits from mojo.commits, stars from the
-daily counts in mojo.repo_stats, releases from mojo.releases and Mojo
-version moves from mojo.migrations. Nothing here is written by a model:
+daily counts in mojo.repo_stats, releases from mojo.releases and the
+packages on mojo-forge from mojo.forge_packages. Nothing here is written by a model:
 each line is a number or a repository's own words: its description on
 GitHub, or without one the first sentence of its README (`described`).
 
@@ -23,23 +23,29 @@ Kinds of `EcoFact`:
   release's name, `value` the repository's stars (the order), `total` 1 for
   a pre-release. They are GH Archive's ReleaseEvents, of which it now has
   few, so the section lists them and gives no count.
-- `version`: a Mojo version repositories moved to in the week; `text` the
-  version, `value` how many moved.
+- `forge_new`: a package first published on mojo-forge in the week; `repo`
+  the repository that published it ("" when unknown), `text` the package,
+  `detail` its version, `url` its page on prefix.dev, `value` the
+  repository's stars (the order).
+- `forge_updated`: the same for an older package with a new file in the week.
+  The totals `forge`, `forge_new` and `forge_updated` count the packages at
+  the week's end, the new and the updated ones; there are none without
+  mojo_forge's rows for the week, and the section is left out.
 """
 
-from model import Library, libraries, migrations, releases_all
+from forge import FORGE_URL, forge_url, forge_week, read_forge_rows
+from model import Library, libraries, releases_all
 from overview import Builder
 from incidental import is_incidental
 from lake import try_load
 from readme import readme, readme_summary
 from cols import col, i32_at, i64_at, is_valid, str_at
-from versions import compare_versions
 
 comptime SITE = "https://mojourney.dev"
 comptime NEW_SHOWN = 8
 comptime RISING_SHOWN = 8
 comptime RELEASES_SHOWN = 10
-comptime VERSIONS_SHOWN = 4
+comptime FORGE_SHOWN = 10
 comptime RISING_MIN = 2
 """Stars a library must gain in the week to be listed as rising."""
 comptime DESCRIPTION_CHARS = 160
@@ -326,40 +332,28 @@ def week_facts(start: Int64) raises -> List[EcoFact]:
             String("https://github.com/", rel_repo[i], "/releases/tag/", rel_tag[i]),
         ))
 
-    # Mojo versions repositories moved to in the week.
-    var moved = Dict[String, Dict[String, Bool]]()
-    for ref m in migrations():
-        if m.kind != "mojo_version" or m.at < lo or m.at >= hi or m.to_value.byte_length() == 0:
-            continue
-        var key = m.repo.lower()
-        if key not in name_of or name_of[key] in skip:
-            continue
-        if m.to_value not in moved:
-            moved[m.to_value] = Dict[String, Bool]()
-        moved[m.to_value][name_of[key]] = True
-    var vers = List[String]()
-    var counts = List[Int64]()
-    for e in moved.items():
-        vers.append(e.key)
-        counts.append(Int64(len(e.value)))
-    # Most repos first; ties, the newest version first.
-    var vidx = List[Int]()
-    for i in range(len(vers)):
-        vidx.append(i)
-    for i in range(1, len(vidx)):
-        var j = i
-        while j > 0 and (
-            counts[vidx[j - 1]] < counts[vidx[j]]
-            or (
-                counts[vidx[j - 1]] == counts[vidx[j]]
-                and compare_versions(vers[vidx[j - 1]], vers[vidx[j]]) < 0
-            )
-        ):
-            vidx.swap_elements(j - 1, j)
-            j -= 1
-    for k in range(min(len(vidx), VERSIONS_SHOWN)):
-        var i = vidx[k]
-        out.append(EcoFact("version", k, String(), counts[i], 0, vers[i], String(), String()))
+    # The packages published on mojo-forge in the week.
+    var forge = forge_week(read_forge_rows(), first_day)
+    if forge:
+        ref fw = forge.value()
+        for new in [True, False]:
+            var packages = fw.new.copy() if new else fw.updated.copy()
+            var names = List[String]()
+            var stars = List[Int64]()
+            for ref p in packages:
+                names.append(p.package)
+                var key = p.repo.lower()
+                stars.append(libs[lib_at[name_of[key]]].stars if key in name_of else 0)
+            order = _order(stars, names)
+            for k in range(min(len(order), FORGE_SHOWN)):
+                ref p = packages[order[k]]
+                out.append(EcoFact(
+                    "forge_new" if new else "forge_updated", k, name_of.get(p.repo.lower(), p.repo),
+                    stars[order[k]], 0, p.package, p.version, forge_url(p.package),
+                ))
+        out.append(EcoFact("total", 3, String(), Int64(fw.total), 0, "forge", String(), String()))
+        out.append(EcoFact("total", 4, String(), Int64(len(fw.new)), 0, "forge_new", String(), String()))
+        out.append(EcoFact("total", 5, String(), Int64(len(fw.updated)), 0, "forge_updated", String(), String()))
 
     out.append(EcoFact("total", 0, String(), Int64(len(new_names)), 0, "new", String(), String()))
     out.append(EcoFact("total", 1, String(), Int64(active), 0, "active", String(), String()))
@@ -396,9 +390,42 @@ def _described(f: EcoFact) -> String:
     return String(": ", f.text) if f.text.byte_length() > 0 else String()
 
 
+def _forge_markdown(facts: List[EcoFact]) -> String:
+    """The Forge section: how many packages mojo-forge has, the week's new
+    ones, a line each, and the updated ones on one line; "" without a
+    `forge` total."""
+    var total = _total(facts, "forge")
+    if not total:
+        return String()
+    var new = _total(facts, "forge_new").or_else(0)
+    var updated = _total(facts, "forge_updated").or_else(0)
+    var out = String(
+        "### Forge\n\n[mojo-forge](", FORGE_URL, "), the community channel for Mojo packages, has ",
+        _plural(total.value(), "package", "packages"), ": ", new, " new this week and ", updated, " updated.\n\n",
+    )
+    var news = _of(facts, "forge_new")
+    for ref f in news:
+        out.write("- [", f.text, "](", f.url, ") ", f.detail)
+        if f.repo:
+            out.write(", from [", f.repo, "](https://github.com/", f.repo, ")")
+        out += "\n"
+    if new > Int64(len(news)):
+        out.write("- And ", new - Int64(len(news)), " more on [mojo-forge](", FORGE_URL, ").\n")
+    if len(news) > 0:
+        out += "\n"
+    var ups = _of(facts, "forge_updated")
+    for i in range(len(ups)):
+        out.write("Updated: " if i == 0 else ", ", "[", ups[i].text, "](", ups[i].url, ") ", ups[i].detail)
+    if len(ups) > 0:
+        if updated > Int64(len(ups)):
+            out.write(" and ", updated - Int64(len(ups)), " more")
+        out += ".\n\n"
+    return out^
+
+
 def ecosystem_markdown(facts: List[EcoFact]) -> String:
     """The section as Markdown: a sentence of totals, then new libraries,
-    rising ones, releases and Mojo version moves, each list only when it has
+    rising ones, releases and mojo-forge's packages, each only when it has
     something. Without a `stars` total the sentence says nothing of stars."""
     var new = _total(facts, "new").or_else(0)
     var stars = _total(facts, "stars")
@@ -440,10 +467,5 @@ def ecosystem_markdown(facts: List[EcoFact]) -> String:
                 line += " (pre-release)"
             out += line + "\n"
         out += "\n"
-    var vers = _of(facts, "version")
-    if len(vers) > 0:
-        out += "### Mojo versions\n\n"
-        for ref f in vers:
-            out += String("- ", _plural(f.value, "repo", "repos"), " moved to Mojo `", f.text, "`.\n")
-        out += String("\nMore on [Migrations](", SITE, "/migrations).\n\n")
+    out += _forge_markdown(facts)
     return out^

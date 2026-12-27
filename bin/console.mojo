@@ -1,6 +1,6 @@
 """The console: a flare app over mojo.repos, mojo.commits, mojo.migrations,
 mojo.repo_stats, mojo.activity, mojo.releases, mojo.tags, mojo.repo_versions,
-mojo.repo_deps, mojo.dep_forks and mojo.dep_names.
+mojo.repo_deps, mojo.dep_forks, mojo.dep_names and mojo.forge_packages.
 
     PORT=8080 pixi run ./build/console
 
@@ -27,7 +27,7 @@ are logged and the footer says so. `/checks` shows the last run.
 The per-repo data (commits, migrations, releases, activity) and the
 Migrations page are read and rendered at the same time.
 
-The look follows mlake.dev: its warm-ash neutrals, ember accent and lake
+The look follows magmalake.dev: its warm-ash neutrals, ember accent and lake
 links, on the system font stack (no external fonts or scripts).
 """
 
