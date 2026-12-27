@@ -1,0 +1,1 @@
+- **No libcurl in the image.** S3 and HTTP requests run on objectstore's own transport (evloop and OpenSSL), which reads no proxy variables (#333).

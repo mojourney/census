@@ -139,6 +139,11 @@ jobs:
             git -C r show HEAD:LICENSE | head -3
             ldd /opt/morca/libexec/git/git-remote-https | tee /tmp/ldd
             ! grep -E "libcurl|not found" /tmp/ldd'
+      - name: The image has no libcurl, and every library finds what it links
+        run: |
+          docker run --rm --entrypoint sh gharchive-image -c '
+            ! ls /opt/morca/lib | grep -E "curl|psl|icu" || exit 1
+            ! ldd /opt/morca/lib/*.so* /opt/morca/bin/* 2>/dev/null | grep "not found"'
       # The encoder (max-core) links and loads in the image; its numbers are
       # checked by magmalake/encoder.mojo's own CI on the same runner type.
       - name: mojo_embed loads inside the image

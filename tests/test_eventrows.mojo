@@ -18,7 +18,7 @@ from iceberg.schema import Schema
 from iceberg.transforms import PartitionField, PartitionSpec, parse_transform
 from iceberg.write import WriteOptions, write_data_files
 from parquet import ParquetReader, RecordBatch
-from parquet_full import AllCodecs
+from parquet.codec import AllCodecs
 from morca.tables import BatchBuilder, FileWriter
 from morca.tables import Schema as LakeSchema
 from morca.tables import Table as LakeTable
