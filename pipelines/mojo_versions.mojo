@@ -21,7 +21,9 @@ with `declared_deps` null is one of those). New repositories get both from
 their first run. Which dependencies are census repositories, and how many
 repositories use each, the console works out from the rows when it builds
 (`deps.resolve`), so a repository added later is matched without a rerun of
-the ones that depend on it.
+the ones that depend on it. The channels a pixi manifest lists are rows of
+`mojo.repo_deps` too, so that a package of mojo-forge is matched to the
+repository that published it.
 
 Each repository goes to a dista task (`read_head_version`: a blobless clone,
 the few files at HEAD that can state a version, the date of the last commit

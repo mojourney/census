@@ -3,6 +3,18 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.44.0 - 2026-12-27
+
+- **git in the image has its own libcurl.** Clones and fetches over HTTPS no longer use the pixi environment's libcurl, and the image keeps libbrotlienc for brotli-mojo 0.3.0 (#332).
+
+- **mojo-forge packages**: a new daily pipeline, mojo_forge, records every package of the mojo-forge channel in the new table `mojo.forge_packages`; the home page charts how many there are, and the page of a repo that publishes some links to them. (#334)
+
+- **A Forge section in This Week in Mojo**: each issue lists the packages new and updated on mojo-forge that week, in place of the Mojo versions repos moved to. (#335)
+
+**After deploying** (deploy.sh shows these and runs the commands):
+
+- mojo_forge (new) runs daily at 05:30 UTC; the Forge section of the next weekly issue needs a run from Sunday or later (UTC): morca backfill mojo_forge <today, UTC>.
+
 ## 1.43.0 - 2026-12-25
 
 - **An hour the archive never published no longer stops gharchive**: the day loads without it, the hour is recorded in `gharchive.missing_hours`, and the new gharchive_gaps loads the day again if it appears. (#324)

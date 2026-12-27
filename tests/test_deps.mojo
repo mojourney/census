@@ -6,6 +6,7 @@
 from std.testing import TestSuite, assert_equal, assert_true
 
 from deps import (
+    CHANNEL,
     DEPENDS,
     PROVIDES,
     Dep,
@@ -18,6 +19,7 @@ from deps import (
     encode_deps,
     github_repo,
     github_shorthand,
+    is_forge,
     is_recipe,
     manifest_deps,
     most_depended,
@@ -308,6 +310,11 @@ def _rows(repo: String, path: String, text: String) -> List[RepoDep]:
     for ref d in manifest_deps(path, text):
         out.append(RepoDep(repo, 0, d.copy()))
     return out^
+
+
+def _add(mut rows: List[RepoDep], repo: String, path: String, text: String):
+    """The rows of one file of `repo`, into `rows`."""
+    rows.extend(_rows(repo, path, text))
 
 
 def test_resolve() raises:
@@ -734,6 +741,93 @@ def test_most_depended() raises:
     # Nothing depended on: no rows.
     var none: List[List[String]] = [[], [], [], [], [], [], []]
     assert_equal(len(most_depended(repos, none, stars, forks, 10)), 0)
+
+
+def test_channels() raises:
+    # numax: mojo-forge for one feature only.
+    var rows = manifest_deps("pixi.toml", """[workspace]
+name = "numax"
+channels = ["https://conda.modular.com/max", "conda-forge"]
+
+[feature.docs]
+channels = [
+    # For mojodoc alone.
+    { channel = "https://prefix.dev/mojo-forge" },
+]
+
+[feature.docs.dependencies]
+mojodoc = "*"
+
+[package.build]
+backend = { name = "pixi-build-mojo", channels = ["https://prefix.dev/pixi-build-backends"] }
+""")
+    var found = List[String]()
+    for ref d in rows:
+        if d.relation == CHANNEL:
+            found.append(String(d.section, " ", d.name))
+    assert_equal(len(found), 3)
+    assert_equal(found[0], "workspace.channels.0 https://conda.modular.com/max")
+    assert_equal(found[1], "workspace.channels.1 conda-forge")
+    assert_equal(found[2], "feature.docs.channels.0 https://prefix.dev/mojo-forge")
+    assert_equal(declared_count(rows), 1)
+    assert_equal(len(decode_deps(encode_deps(rows))), len(rows))
+    # The older [project] table, in a pyproject too.
+    var py = manifest_deps("pyproject.toml", '[project]\nname = "x"\n[tool.pixi.project]\nchannels = ["conda-forge"]\n')
+    assert_true(_find(py, CHANNEL, "conda-forge") >= 0)
+    for c in ["https://forge.mojolang.org", "https://forge.mojolang.org/", "https://repo.prefix.dev/mojo-forge", "mojo-forge"]:
+        assert_true(is_forge(c), c)
+    for c in ["conda-forge", "https://prefix.dev/pixi-build-backends", "https://conda.modular.com/max"]:
+        assert_true(not is_forge(c), c)
+
+
+def test_resolve_forge() raises:
+    """A package of mojo-forge is the repository that published it, when the
+    manifest lists the channel."""
+    var repos: List[String] = [
+        "ehsanmok/morph", "ehsanmok/sqlite", "magmalake/zstd.mojo", "x/zstd-mlake",
+        "a/first", "a/last", "a/none", "a/feature", "a/recipe",
+    ]
+    var deps = '\n[dependencies]\nmorph = "*"\nzstd-mlake = "*"\nunknown = "*"\n'
+    var rows = List[RepoDep]()
+    _add(rows, "a/first", "pixi.toml", String('[workspace]\nchannels = ["https://prefix.dev/mojo-forge", "conda-forge"]\n', deps))
+    _add(rows, "a/last", "pixi.toml", String('[workspace]\nchannels = ["conda-forge", "https://forge.mojolang.org"]\n', deps))
+    _add(rows, "a/none", "pixi.toml", String('[workspace]\nchannels = ["conda-forge"]\n', deps))
+    _add(
+        rows, "a/feature", "pixi.toml",
+        String(
+            '[workspace]\nchannels = ["conda-forge"]\n', deps,
+            '[feature.db]\nchannels = ["https://forge.mojolang.org"]\n[feature.db.dependencies]\nsqlite = "*"\n',
+        ),
+    )
+    # A recipe is built with the channels of the repository's manifest.
+    _add(rows, "a/recipe", "pixi.toml", '[workspace]\nchannels = ["https://forge.mojolang.org", "conda-forge"]\n')
+    _add(rows, "a/recipe", "recipe.yaml", "requirements:\n  run:\n    - morph\n")
+    rows.append(RepoDep("x/zstd-mlake", 0, Dep(PROVIDES, "package", "zstd-mlake", "", "package", "pixi.toml")))
+    var forge = Dict[String, String]()
+    forge["morph"] = "ehsanmok/morph"
+    forge["sqlite"] = "ehsanmok/sqlite"
+    forge["zstd-mlake"] = "magmalake/zstd.mojo"
+    var conda = Dict[String, Bool]()
+    conda["morph"] = True
+    conda["sqlite"] = True
+    var g = resolve(repos, rows, conda_forge=conda, forge=forge)
+    assert_equal(", ".join(g.depends_on["a/first"]), "ehsanmok/morph, magmalake/zstd.mojo")
+    # conda-forge comes first and has morph; it has no zstd-mlake.
+    assert_equal(", ".join(g.depends_on["a/last"]), "magmalake/zstd.mojo")
+    # Without the channel, by name as before.
+    assert_equal(", ".join(g.depends_on["a/none"]), "x/zstd-mlake")
+    # The feature's channel is for its own dependencies only.
+    assert_equal(", ".join(g.depends_on["a/feature"]), "ehsanmok/sqlite, x/zstd-mlake")
+    assert_equal(", ".join(g.depends_on["a/recipe"]), "ehsanmok/morph")
+    # mojo_stats asks conda-forge about every package that a repository
+    # listing it first could take from either.
+    var last = List[RepoDep]()
+    for ref r in rows:
+        if r.repo == "a/last":
+            last.append(r.copy())
+    var ask = conda_lookups(["a/last"], last, forge=forge)
+    assert_equal(len(ask), 2)
+    assert_true("morph" in ask and "zstd-mlake" in ask)
 
 
 def main() raises:
