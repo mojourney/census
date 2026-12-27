@@ -453,6 +453,18 @@ issue to the site but leaves Kit's draft as it was. To redo a week's draft,
 delete it in Kit and the week's row in `digest.broadcasts`, then run the
 week again.
 
+The issue's own words are written by hand too. On the console,
+`/editor/weekly` (behind the same login as the Spotlight pages below) opens
+the week to work on: Markdown around placeholders, each a line of its own
+(`{{intro}}`, `{{mojo}}`, `{{max}}`, `{{nightlies}}`, `{{spotlight}}`,
+`{{ecosystem}}`, `{{forge}}`, `{{blogs}}`). Monday's run puts each section
+where its placeholder is and publishes every other line as written, on the
+site and in Kit's draft. Move a placeholder to move its section, delete it to
+leave the section out; a week without a text gets them all in that order.
+What is saved after the run counts only if the week is run again. A text is a
+JSON file beside the spotlight queue (`s3://<bucket>/editor/issues/<week>.json`,
+`src/issue_text.mojo`).
+
 The Spotlight can be chosen and written by hand. On the console,
 `/editor/spotlights` (and a Spotlight link on each library's page, shown
 once you have logged in) needs a morca UI login, the one for

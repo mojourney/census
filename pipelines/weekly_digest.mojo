@@ -8,7 +8,10 @@ spotlight on one community library, a different one each week: the
 editor's queued choice with the highest priority, else the most active
 library, written up by GLM 5.3 (`digest.spotlights`), and the week's
 posts on the blogs the editor follows (`digest.blog_posts`, which
-blog_feeds fills daily). The assembled issue goes to `digest.issues`, which the console serves at /weekly and in
+blog_feeds fills daily). Each section goes where the editor's own text for
+the week (written in the console at /editor/weekly) has its placeholder,
+or in the usual order when there is no text. The assembled issue goes to
+`digest.issues`, which the console serves at /weekly and in
 /weekly/feed.xml. The newest week's issue is then made a draft broadcast
 in Kit, at most one per week (`digest.broadcasts`), so nothing is sent
 until someone sends it from Kit. Weekly
@@ -70,8 +73,15 @@ between the two sections and the Blogs section last: the posts of
 `digest.blog_posts` published in the week (Monday to Sunday UTC, as the
 rest), by blog in the editor's order, less those the editor hid at
 /editor/blogs (`blog_list`, read as the step runs), and none of it when
-there are none. They aren't sent to the model. A week without facts gets
-a row saying so, no file and no issue; a week whose two requests gave no
+there are none. They aren't sent to the model.
+
+The issue's body is the editor's text for the week (`issue_text`, saved at
+/editor/weekly/<week>, read as the step runs) with each placeholder line
+(`{{mojo}}`) replaced by its section; every other line is published as
+written. A section whose placeholder the editor took out is left out. A
+week with no text gets every section in the usual order. A text that is
+there but doesn't read fails the step, as Kit's draft is made only once.
+The issue's summary is its first paragraph. A week without facts gets a row saying so, no file and no issue; a week whose two requests gave no
 draft fails the step.
 
 `kit_broadcast` runs once per run, after `draft_issue`, and only for a
@@ -90,15 +100,16 @@ from std.os import getenv, setenv
 
 from dista import Seq
 from morca import Cron, Ctx, Gather, Mapped, Pipeline, Previous, Step, Week, Weekly, morca_main
-from morca.civil import days_from_civil, now
+from morca.civil import now
 from morca.tables import BatchBuilder, append, ensure_table, scan, table
 
 from cols import bool_at, col, i64_at, str_at
 from command import make_dirs
 from fetch import kit
-from draft import MODEL, draft_week, render, render_body
-from ecosystem import EcoFact, ecosystem_markdown, week_facts
-from issue import issue_markdown, issue_title, markdown_html
+from draft import MODEL, draft_week, max_section, mojo_section, nightlies_section, render
+from ecosystem import EcoFact, census_section, ecosystem_markdown, forge_section, week_facts
+from issue import issue_title, markdown_html
+from issue_text import default_text, fill, load_text, problems, summary_of, week_start
 from kit import broadcast_body, broadcast_id, find_subject, kit_error
 from readme import readme
 from spotlight import (
@@ -153,12 +164,6 @@ struct ModularWeek(Copyable, Movable):
     var start: Int64
     """Its Monday at 00:00 UTC, in seconds since the epoch."""
     var facts: Int
-
-
-def week_start(week: Week) -> Int64:
-    """The week's Monday at 00:00 UTC, in seconds since the epoch."""
-    var d = week.monday()
-    return days_from_civil(d.year, d.month, d.day) * 86400
 
 
 def modular_week(mut ctx: Ctx, week: Week) raises -> ModularWeek:
@@ -533,14 +538,28 @@ def draft_issue(mut ctx: Ctx, weeks: Seq[ModularWeek]) raises -> Int:
             var blog_md = blogs.markdown(w.start)
             if blog_md:
                 ctx.log(String(w.week, ": a Blogs section of ", blog_md.count("\n- "), " posts"))
-            var body = issue_markdown(
-                render_body(draft, fs), ecosystem_markdown(eco[w.week]), spot, blog_md
-            )
+            var text = default_text()
+            var mine = load_text(queue_root(), w.week)
+            if mine:
+                text = mine.value().text.copy()
+                ctx.log(String(w.week, ": around the editor's text, saved by ", mine.value().saved_by))
+                for p in problems(text):
+                    ctx.log(String(w.week, ": ", p))
+            var sections = Dict[String, String]()
+            sections["intro"] = draft.intro
+            sections["mojo"] = mojo_section(draft, fs)
+            sections["max"] = max_section(draft, fs)
+            sections["nightlies"] = nightlies_section(fs)
+            sections["spotlight"] = spot
+            sections["ecosystem"] = census_section(eco[w.week])
+            sections["forge"] = forge_section(eco[w.week])
+            sections["blogs"] = blog_md
+            var body = fill(text, sections)
             bi.add_str(ci[0], w.week)
             bi.add_str(ci[1], id)
             bi.add_int(ci[2], created * 1_000_000)
             bi.add_str(ci[3], title)
-            bi.add_str(ci[4], draft.intro)
+            bi.add_str(ci[4], summary_of(body, draft.intro))
             bi.add_str(ci[5], body)
             bi.add_str(ci[6], markdown_html(body))
             bi.add_str(ci[7], MODEL)

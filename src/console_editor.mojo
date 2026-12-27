@@ -1,4 +1,7 @@
-"""The console's editor pages, for the Spotlight of This Week in Mojo:
+"""The console's editor pages, for This Week in Mojo. The issue's own
+text: `/editor/weekly/<week>`, Markdown around placeholders that
+weekly_digest fills in with the week's sections (`issue_text`);
+`/editor/weekly` goes to the week to work on. Its Spotlight:
 `/editor/spotlights` (the queue, by priority) and
 `/editor/spotlight/<owner>/<name>` (one library's text: draft it with GLM
 5.3, edit it, save it to the queue with a priority). weekly_digest's
@@ -31,6 +34,7 @@ from std.memory import Pointer
 from std.time import sleep
 
 from flare.http import Handler, Request, Response, html_escape, redirect
+from morca import Week
 from morca.civil import now
 from threads import Mutex, OpaquePtr
 
@@ -38,7 +42,22 @@ from cols import col, i64_at, str_at
 from console_cache import Cache
 from console_layout import _page
 from fetch import morca_ui
+from draft import week_words
 from issue import markdown_html
+from issue_text import (
+    IssueText,
+    default_text,
+    fill,
+    left_out,
+    load_text,
+    placeholders,
+    problems,
+    remove_text,
+    save_text,
+    valid_week,
+    week_at,
+    week_start,
+)
 from jscan import Range, field, micros_to_iso, text
 from lake import json_quote, try_load
 from model import gone_from_github
@@ -79,6 +98,12 @@ enum EditorRoute:
     """`GET /editor/blogs`."""
     case blogs_post
     """`POST /editor/blogs`."""
+    case issue
+    """`GET /editor/weekly`: to the week to work on."""
+    case issue_edit
+    """`GET /editor/weekly/:week`."""
+    case issue_post
+    """`POST /editor/weekly/:week`."""
 
 
 comptime RECENT_POSTS = 60
@@ -88,6 +113,7 @@ comptime EDITOR_CSS = (
     "<style>.ed table{width:100%;border-collapse:collapse;margin:12px 0}"
     ".ed td,.ed th{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}"
     ".ed input[type=number]{width:5em}.ed textarea{width:100%;min-height:16em;font:inherit;padding:8px}"
+    ".ed textarea.issue{min-height:32em;font:14px/1.6 var(--mono)}"
     ".ed .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}"
     ".ed button{font:inherit;padding:6px 12px;cursor:pointer}"
     ".ed .note{color:var(--muted)}.ed .preview{border:1px solid var(--border);padding:4px 16px;margin:16px 0}"
@@ -274,7 +300,7 @@ def _head(title: String, e: Editor) -> String:
     return String(
         EDITOR_CSS,
         "<div class=ed><p class=note>Editor: ", html_escape(e.name),
-        " · <a href='/editor/spotlights'>Spotlight queue</a> · <a href='/editor/blogs'>Blogs</a> · ",
+        " · <a href='/editor/weekly'>Issue</a> · <a href='/editor/spotlights'>Spotlight queue</a> · <a href='/editor/blogs'>Blogs</a> · ",
         "<form method=post action='/editor/logout' style='display:inline'>",
         "<button type=submit>Log out</button></form></p>",
         "<h1>", html_escape(title), "</h1>",
@@ -660,6 +686,105 @@ def blogs_post(req: Request, e: Editor) raises -> Response:
     return _see("/editor/blogs?msg=saved")
 
 
+# ── the issue's text ─────────────────────────────────────────────────────────
+
+
+def week_to_edit(c: Cache, at: Int64) raises -> Week:
+    """The week an editor works on at `at`: last week until its issue is
+    out, then the week under way."""
+    var this = week_at(at)
+    var last = this.prev()
+    var name = String(last)
+    for ref w in c.weekly:
+        if w.week == name:
+            return this^
+    return last^
+
+
+def issue_page(req: Request, c: Cache, e: Editor) raises -> Response:
+    """The editor's text of a week's issue, with its placeholders."""
+    var name = String(req.param("week"))
+    if not valid_week(name):
+        return _see("/editor/weekly")
+    var week = Week.parse(name)
+    var start = week_start(week)
+    var saved = load_text(queue_root(), name)
+    var body = saved.value().text.copy() if saved else default_text()
+    var out = False
+    for ref w in c.weekly:
+        if w.week == name:
+            out = True
+    var h = _head(String("Issue: ", week_words(start)), e)
+    h += String(
+        "<p><a href='/editor/weekly/", String(week.prev()), "'>&larr; ", String(week.prev()), "</a> · ", name,
+        " · <a href='/editor/weekly/", String(week.next()), "'>", String(week.next()), " &rarr;</a></p>",
+    )
+    match req.query_param("msg"):
+        case "saved":
+            h += _msg("Saved.")
+        case "reset":
+            h += _msg("Back to the usual sections.")
+        case _:
+            pass
+    if out:
+        h += _msg(String(
+            name, " is published. What you save here is used only if weekly_digest runs that week again,",
+            " and Kit's draft stays as it is.",
+        ))
+    if saved:
+        h += String(
+            "<p>Saved by ", html_escape(saved.value().saved_by), ", ", _day(saved.value().saved_at), ".</p>"
+        )
+    elif not out:
+        h += "<p>Nothing written yet: without a text the issue has these sections in this order.</p>"
+    for p in problems(body):
+        h += _msg(p)
+    h += String(
+        "<form method=post action='/editor/weekly/", name, "'>",
+        "<textarea class=issue name=text aria-label='Issue text'>", html_escape(body), "</textarea>",
+        "<p class=note>Write around the placeholders. The run on the Monday after the week, at 04:30 Pacific,",
+        " puts each section where its placeholder is, publishes the issue and makes Kit's draft from it; your",
+        " own words stay as they are. Move a placeholder to move its section, or delete it to leave the",
+        " section out. Markdown: ## headings, - bullets, [text](https://…) links, **bold**, *italics*, `code`.",
+        " The first paragraph is the issue's summary on the site and in the email's preview.</p>",
+        "<div class=row><button type=submit name=action value=save>Save</button>",
+    )
+    if saved:
+        h += "<button type=submit name=action value=reset>Discard and start over</button>"
+    h += "</div></form><h2>Placeholders</h2><table><tr><th>Line</th><th>What the run puts there</th><th></th></tr>"
+    var without = Dict[String, Bool]()
+    for p in left_out(body):
+        without[p] = True
+    var stand_ins = Dict[String, String]()
+    for p in placeholders():
+        h += String(
+            "<tr><td><code>{{", p[0], "}}</code></td><td>", html_escape(p[1]), "</td><td>",
+            "Left out" if p[0] in without else "", "</td></tr>",
+        )
+        stand_ins[p[0]] = String("*[ ", p[1], " ]*")
+    h += String(
+        "</table><h2>Preview</h2><div class=preview>", markdown_html(fill(body, stand_ins)), "</div></div>",
+    )
+    return _no_store(_page(String("Issue ", name), h^, "weekly"))
+
+
+def issue_save(req: Request, e: Editor) raises -> Response:
+    """Saves a week's text, or goes back to the usual sections."""
+    var name = String(req.param("week"))
+    if not valid_week(name):
+        return _see("/editor/weekly")
+    var f = form(req)
+    var root = queue_root()
+    if f.get("action", String()) == "reset":
+        remove_text(root, name)
+        return _see(String("/editor/weekly/", name, "?msg=reset"))
+    var body = String(f.get("text", String()).replace("\r\n", "\n").strip())
+    if not body:
+        return _see(String("/editor/weekly/", name))
+    save_text(root, IssueText(name, String(body, "\n"), now(), e.name))
+    return _see(String("/editor/weekly/", name, "?msg=saved"))
+
+
 # ── drafting off the server thread ───────────────────────────────────────────
 
 
@@ -852,6 +977,12 @@ struct EditorSite(Copyable, Handler):
                 return blogs_page(req, e)
             case .blogs_post:
                 return blogs_post(req, e)
+            case .issue:
+                return _see(String("/editor/weekly/", String(week_to_edit(c, now()))))
+            case .issue_edit:
+                return issue_page(req, c, e)
+            case .issue_post:
+                return issue_save(req, e)
             case .login_form | .login | .logout:
                 raise Error("editor: a login route reached the signed-in routes")
 

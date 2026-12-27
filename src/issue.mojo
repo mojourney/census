@@ -2,12 +2,13 @@
 Markdown an editor reads (`issue_markdown`), and the HTML the console
 serves at /weekly/<week> and in /weekly/feed.xml (`markdown_html`).
 
-`markdown_html` converts only the Markdown the issue is written in, which
-the pipeline itself produces: `#`, `##` and `###` headings, paragraphs,
-`- ` bullets, `[text](url)` links and `` `code` `` spans. Everything else is
-text, escaped. The model's bullets can't add links (the prompt forbids
-them, and `[`, `]` in a repository's description are replaced), so every
-link in an issue comes from a fact.
+`markdown_html` converts only the Markdown the issue is written in, by
+the pipeline and by the editor (`issue_text`): `#`, `##` and `###`
+headings, paragraphs, `- ` bullets, `[text](url)` links, `**bold**`,
+`*italics*` and `` `code` `` spans. Everything else is text, escaped. The
+model's bullets can't add links (the prompt forbids them, and `[`, `]` in a
+repository's description are replaced), so every link in an issue comes
+from a fact or from the editor.
 """
 
 from draft import week_words
@@ -76,9 +77,51 @@ def _find_int(s: String, what: String, start: Int) -> Int:
     return -1
 
 
+def _word_byte(c: UInt8) -> Bool:
+    """A letter, a digit, `_` or a byte of a longer character."""
+    return (
+        (c >= UInt8(ord("a")) and c <= UInt8(ord("z")))
+        or (c >= UInt8(ord("A")) and c <= UInt8(ord("Z")))
+        or (c >= UInt8(ord("0")) and c <= UInt8(ord("9")))
+        or c == UInt8(ord("_"))
+        or c >= 128
+    )
+
+
+def _emphasis_end(b: Span[UInt8, _], i: Int, stars: Int) -> Int:
+    """Where the `stars` (1 or 2) that close the ones at `i` are, or -1 when
+    those open nothing. They hug the text on its side and don't touch a
+    word on the other, so `2 * 3`, `a*b*c` and `*args and **kwargs` stay as
+    they are."""
+    var star = UInt8(ord("*"))
+    var n = len(b)
+    var start = i + stars
+    if start >= n or b[start] == star or b[start] == UInt8(ord(" ")):
+        return -1
+    if i > 0 and (_word_byte(b[i - 1]) or b[i - 1] == star):
+        return -1
+    var j = start + 1
+    while j + stars <= n:
+        if b[j] == star:
+            var run = 1
+            while j + run < n and b[j + run] == star:
+                run += 1
+            if (
+                run == stars
+                and b[j - 1] != UInt8(ord(" "))
+                and (j + run >= n or not _word_byte(b[j + run]))
+            ):
+                return j
+            j += run
+        else:
+            j += 1
+    return -1
+
+
 def inline_html(s: String) -> String:
-    """One line of the issue's Markdown as HTML: `` `code` `` and
-    `[text](url)`, the rest escaped. An unclosed `` ` `` or `[` is text."""
+    """One line of the issue's Markdown as HTML: `` `code` ``, `**bold**`,
+    `*italics*` and `[text](url)`, the rest escaped. An unclosed `` ` ``,
+    `*` or `[` is text."""
     var out = String()
     var b = s.as_bytes()
     var n = len(b)
@@ -94,6 +137,18 @@ def inline_html(s: String) -> String:
                 i = close + 1
                 plain = i
                 continue
+        elif c == UInt8(ord("*")):
+            var stars = 2 if i + 1 < n and b[i + 1] == c else 1
+            var close = _emphasis_end(b, i, stars)
+            if close > 0:
+                var tag = "strong" if stars == 2 else "em"
+                out += html_text(String(s[byte=plain:i]))
+                out += String("<", tag, ">", inline_html(String(s[byte = i + stars : close])), "</", tag, ">")
+                i = close + stars
+                plain = i
+                continue
+            i += stars
+            continue
         elif c == UInt8(ord("[")):
             var mid = _find_int(s, "](", i + 1)
             if mid > i:

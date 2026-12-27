@@ -55,6 +55,8 @@ def _unlisted() -> List[String]:
         "/editor/spotlight",
         "/editor/spotlight/{owner}/{name}",
         "/editor/blogs",
+        "/editor/weekly",
+        "/editor/weekly/{week}",
     ]
 
 
