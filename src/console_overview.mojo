@@ -7,6 +7,7 @@ from morca.civil import now
 
 from charts import compact, compact_bytes, donut, line_chart
 from days import day_text
+from forge import FORGE_URL, Forge
 from jscan import micros_to_iso
 from listing import ListQuery, list_url, with_category, with_new
 from categories import CATEGORIES_VERSION, VOTERS, category_keys, category_title
@@ -93,6 +94,38 @@ def _input_kpi(c: Cache) -> String:
                 " and the events of the days whose raw events aren't kept.",
             ),
         ),
+    )
+
+
+def _forge_card(f: Forge, r: String) -> String:
+    """The packages on mojo-forge per day over range `r`; "" before mojo_forge
+    has run. The labels are days, or months when the range has over a year
+    of them."""
+    var n = len(f.days)
+    if n == 0:
+        return String()
+    var months = range_months(r)
+    var from_day = f.days[n - 1] - Int64(months * 365 // 12) if months > 0 else f.days[0]
+    var start = 0
+    while start < n - 1 and f.days[start] < from_day:
+        start += 1
+    var by_month = f.days[n - 1] - f.days[start] > 366
+    var labels = List[String]()
+    for k in range(start, n):
+        var d = day_text(f.days[k])
+        labels.append(String(d[byte=:7]) if by_month else String(d[byte=5:]))
+    var names: List[String] = ["Packages"]
+    var colors: List[String] = ["var(--ember)"]
+    var series = List[List[Int64]]()
+    series.append(_tail(f.counts, start, n - start))
+    return _curve_card(
+        "Packages on mojo-forge", labels, names, series, colors, False,
+        String(
+            "The packages on <a href='", FORGE_URL, "' rel=noopener>mojo-forge</a>, the community channel for",
+            " Mojo packages on prefix.dev, counted once a day since ", day_text(f.days[0]),
+            ". A repo that publishes some links to them from its page.",
+        ),
+        True,
     )
 
 
@@ -665,6 +698,7 @@ def overview(req: Request, c: Cache) raises -> Response:
                         " bazel, or python (Mojo from PyPI with uv, poetry, pdm or pip).",
                     ),
                 ),
+                _forge_card(c.forge, rng),
                 "</div>",
             )
         # Rising and the most active repos, side by side.

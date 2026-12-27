@@ -6,6 +6,7 @@ from flare.http import Request, Response, html_escape, internal_error, not_found
 from contributors import RepoContributors
 from days import day_text
 from deps import other_owners
+from forge import ForgePackage, forge_url
 from incidental import incidental_why, is_incidental
 from model import Library, MonthActivity, Point, day, gone_from_github
 from similar import Neighbor
@@ -560,6 +561,21 @@ def _formerly(aliases: List[String]) -> String:
     return out^
 
 
+def _forge_links(packages: List[ForgePackage]) -> String:
+    """The repo's packages on mojo-forge, each a link to its page on
+    prefix.dev with its latest version; "" for none."""
+    if len(packages) == 0:
+        return String()
+    var h = String(" &middot; mojo-forge: ")
+    for i in range(len(packages)):
+        ref p = packages[i]
+        h.write(
+            ", " if i > 0 else "", "<a href='", html_escape(forge_url(p.package)), "' rel=noopener>",
+            html_escape(p.package), " ", html_escape(p.version), " &#8599;</a>",
+        )
+    return h^
+
+
 def repo_page(req: Request, c: Cache) raises -> Response:
     try:
         var repo = String(req.param("owner"), "/", req.param("name"))
@@ -582,6 +598,7 @@ def repo_page(req: Request, c: Cache) raises -> Response:
             "<p class=desc>", html_escape(l.description), "</p>",
             _chips(l.topics, 100),
             "<p class=meta>", _gh_link(gh, String(), String("GitHub") if gone else String("GitHub &#8599;")),
+            _forge_links(data.forge),
             " &middot; first seen in GH Archive ",
             day(l.first_seen), " (", html_escape(l.found_by), ")",
             " &middot; ", _n(l.mojo_lines), " lines of Mojo in ", _n(l.mojo_files), " files at the last of ",

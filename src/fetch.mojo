@@ -25,6 +25,7 @@ from retry import backoff_ms, env_int, log_retry, now_ms, retryable_status
 from threads import AtomicCounter, OpaquePtr, ThreadHandle, opaque_ptr
 
 comptime USER_AGENT = "mojo-census (magmalake)"
+comptime PREFIX_DEV_API = "https://prefix.dev/api/graphql"
 
 
 def _ca_bundle() -> String:
@@ -678,6 +679,17 @@ def kit(method: String, path: String, body: String = "") raises -> Reply:
     if body:
         req.headers.set("Content-Type", "application/json")
     req.headers.set("X-Kit-Api-Key", key)
+    var resp = c.send(req)
+    return Reply(resp.status, resp.text(), -1, _header_int(resp, "retry-after"), -1)
+
+
+def prefix_dev(body: String) raises -> Reply:
+    """POST the GraphQL request `body` to prefix.dev's public API (no key), for
+    mojo_forge; any status comes back as a `Reply`."""
+    var c = _client(30_000, 60_000)
+    var req = Request(method="POST", url=PREFIX_DEV_API, body=List[UInt8](body.as_bytes()))
+    req.headers.set("User-Agent", USER_AGENT)
+    req.headers.set("Content-Type", "application/json")
     var resp = c.send(req)
     return Reply(resp.status, resp.text(), -1, _header_int(resp, "retry-after"), -1)
 

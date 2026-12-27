@@ -219,6 +219,17 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   has fallen behind.
 - **`pipelines/ballast.mojo`**: dev stack only, run by hand. It holds a set
   amount of memory and cores, to check the memory morca learns to ask for.
+- **`pipelines/mojo_forge.mojo`**: daily at 05:30 UTC (daily partitions
+  from 2026-12-27), the packages of
+  [mojo-forge](https://prefix.dev/channels/mojo-forge), the community
+  channel for Mojo packages, from prefix.dev's GraphQL API into
+  `mojo.forge_packages`: one row per package and day (latest version,
+  summary, when last published), so a day's rows are the channel's size.
+  `repo` is the GitHub repository whose workflow uploaded the package's
+  latest file, from its attestation, not a match by name (`src/forge.mojo`):
+  the repo's page links to its packages, and the home page charts the count.
+  A rerun of a day replaces its rows. `tests/test_forge.mojo` tests it
+  without the network.
 - **`pipelines/mojo_embed.mojo`**: daily at 07:00 UTC (daily partitions
   from 2026-11-10), a sentence embedding of each repository's name,
   description and topics into `mojo.repo_embeddings` (384 float32 values,
@@ -411,6 +422,7 @@ MOJO_HISTORY_MAX_KB=100000 pixi run ./build/mojo_history run --partitions @all
 pixi run ./build/mojo_activity run --partitions 2024-06-12
 pixi run ./build/mojo_versions run --partitions @all
 pixi run ./build/mojo_stats run --partitions $(date +%F)   # GITHUB_TOKEN helps
+pixi run ./build/mojo_forge run --partitions $(date -u +%F)
 pixi run ./build/mojo_embed run --partitions $(date +%F)   # downloads the model once
 PORT=8080 pixi run ./build/console      # http://127.0.0.1:8080
 ```

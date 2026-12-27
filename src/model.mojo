@@ -949,6 +949,7 @@ def read_sources() raises -> Sources:
     var names: List[String] = [
         "repos", "commits", "repo_stats", "activity", "migrations", "releases", "tags",
         "repo_embeddings", "issues", "contributors", "dep_forks", "measures", "dep_names",
+        "forge_packages",
     ]
     for name in names:
         var t = try_load("mojo", name)
