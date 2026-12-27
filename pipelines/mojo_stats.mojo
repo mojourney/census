@@ -61,11 +61,13 @@ from depnames import (
 )
 from deps import RepoDep, conda_lookups
 from fetch import Reply, github, head_status
+from forge import forge_repos, read_forge
 from historyrows import repo_dep_rows
 from lake import (
     DEP_FORKS,
     DEP_NAMES,
     REPOS,
+    FORGE_PACKAGES,
     REPO_DEPS,
     REPO_STATS,
     add_str_or_null,
@@ -365,7 +367,7 @@ def _dep_names(
     if deps_t.metadata.has_current_snapshot:
         for b in scan(ctx, deps_t).to_batches():
             rows.extend(repo_dep_rows(b))
-    var lookups = conda_lookups(repos, rows, aliases)
+    var lookups = conda_lookups(repos, rows, aliases, forge_repos(read_forge().latest))
     var t = ensure_table(ctx, DEP_NAMES, dep_names_schema())
     var stored = List[DepName]()
     var by = Dict[String, DepName]()
@@ -526,7 +528,7 @@ comptime Refresh = Step[
     refresh,
     Mapped,
     retries=1,
-    reads=[REPOS, REPO_DEPS],
+    reads=[REPOS, REPO_DEPS, FORGE_PACKAGES],
     # replaces=: a rerun rewrites these rows (replace.replace_files) rather than
     # adding them again, so `morca backfill --rerun` needs no --allow-append.
     # Under replaces=, a morca.tables `append` to them would replace whole
