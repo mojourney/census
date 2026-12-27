@@ -22,7 +22,7 @@ from iceberg.transforms import PartitionField, PartitionSpec, parse_transform
 from morca.tables import DataFiles as FileEntries
 from morca.tables import Table
 from parquet import ParquetReader
-from parquet_full import AllCodecs
+from parquet.codec import AllCodecs
 
 from datafiles import TableWriter
 from events import ROWS_PER_BATCH, decode_hour, keep_events

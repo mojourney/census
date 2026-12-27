@@ -13,7 +13,7 @@ from std.sys import argv
 
 from iceberg.io import FileIO
 from parquet import ParquetReader
-from parquet_full import AllCodecs
+from parquet.codec import AllCodecs
 
 from cols import i64_at, is_valid, str_range
 
