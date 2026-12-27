@@ -7,12 +7,10 @@
 #
 #   scripts/build.sh BIN_DIR PIPELINES_DIR [mojo build flags...]
 #
-# Two, not one, until flare declares mmap and munmap (Linux) and accept
-# (macOS) as memory-region and dista do: two `external_call`s of one C
-# function with different signatures don't compile in one program, and only
-# the flare servers (morca ui, the console) reach flare's. One binary needs
-# magmalake/flare_mlake's mmap-signature branch, released, and morca-mojo and
-# k8s-mojo pinning it. Run inside `pixi run`.
+# Two, not one, for build time: they build side by side. All the programs in
+# one binary compile too, but on a 16-thread x86-64 machine that took 474 s
+# instead of 311 s, and 12.4 GB in one process (GitHub's runner has 16), for
+# 7 MB less in the image (2026-12-27). Run inside `pixi run`.
 set -eu
 bin=$1
 pipelines=$2
