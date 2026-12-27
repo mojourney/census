@@ -14,7 +14,8 @@ Everything the child needs is prepared before `fork`, so the child calls
 only `setpgid`, `fopen`, `fileno`, `dup2`, `execvp` and `_exit`.
 """
 
-from std.ffi import c_int, external_call
+import libc
+from std.ffi import c_char, c_int, CStringSpan
 from std.memory import stack_allocation
 from std.os import getenv, listdir, makedirs, remove, rmdir, setenv
 from std.os.path import exists, isdir, islink
@@ -99,6 +100,12 @@ def utf8_only(bytes: Span[UInt8, _]) -> String:
     return String(unsafe_from_utf8=out)
 
 
+def _span[o: ImmOrigin, //](ref[o] c: List[UInt8]) -> CStringSpan[o]:
+    """`c`, from `_cstr`, as the argument of a C call: a `String`'s own
+    `as_c_string_span` may allocate, which a forked child mustn't."""
+    return CStringSpan(unsafe_from_ptr=c.unsafe_ptr().unsafe_bitcast[c_char]().unsafe_origin_cast[o]())
+
+
 def command(
     argv: List[String],
     timeout_ms: Int = 0,
@@ -116,7 +123,7 @@ def command(
     var path = String(
         getenv("TMPDIR", "/tmp").rstrip("/"),
         "/census-out-",
-        external_call["getpid", c_int](),
+        libc.getpid(),
         "-",
         t0,
     )
@@ -130,29 +137,29 @@ def command(
     var path_c = _cstr(path)
     var null_c = _cstr("/dev/null")
     var mode = _cstr("w")
-    var pid = external_call["fork", c_int]()
+    var pid = libc.fork()
     if pid < 0:
         raise Error("command: fork failed for ", argv[0])
     if pid == 0:
-        _ = external_call["setpgid", c_int](c_int(0), c_int(0))
-        var f = external_call["fopen", Int](path_c.unsafe_ptr(), mode.unsafe_ptr())
-        if f == 0:
-            external_call["_exit", NoneType](c_int(126))
-        var fd = external_call["fileno", c_int](f)
-        _ = external_call["dup2", c_int](fd, c_int(1))
+        _ = libc.setpgid(c_int(0), c_int(0))
+        var f = libc.fopen(_span(path_c), _span(mode))
+        if not f:
+            libc._exit(c_int(126))
+        var fd = libc.fileno(f)
+        _ = libc.dup2(fd, c_int(1))
         match stderr:
             case .merge:
-                _ = external_call["dup2", c_int](fd, c_int(2))
+                _ = libc.dup2(fd, c_int(2))
             case .drop:
-                var nf = external_call["fopen", Int](null_c.unsafe_ptr(), mode.unsafe_ptr())
-                if nf != 0:
-                    _ = external_call["dup2", c_int](
-                        external_call["fileno", c_int](nf), c_int(2)
+                var nf = libc.fopen(_span(null_c), _span(mode))
+                if nf:
+                    _ = libc.dup2(
+                        libc.fileno(nf), c_int(2)
                     )
             case .keep:
                 pass
-        _ = external_call["execvp", c_int](args[0].unsafe_ptr(), ptrs.unsafe_ptr())
-        external_call["_exit", NoneType](c_int(127))
+        _ = libc.execvp(_span(args[0]), ptrs.unsafe_ptr())
+        libc._exit(c_int(127))
     _ = args^
     _ = ptrs^
     var status = stack_allocation[1, c_int]()
@@ -160,7 +167,7 @@ def command(
     while True:
         status[] = 0
         # Without a timeout it waits; with one it looks every 5 ms (WNOHANG).
-        var got = external_call["waitpid", c_int](
+        var got = libc.waitpid(
             pid, status, c_int(1 if timeout_ms > 0 else 0)
         )
         if got == pid:
@@ -170,9 +177,9 @@ def command(
             code = 255  # not our child any more
             break
         if timeout_ms > 0 and (Int(perf_counter_ns()) - t0) // 1_000_000 > timeout_ms:
-            _ = external_call["kill", c_int](-pid, c_int(9))
-            _ = external_call["kill", c_int](pid, c_int(9))
-            _ = external_call["waitpid", c_int](pid, status, c_int(0))
+            _ = libc.kill(-pid, c_int(9))
+            _ = libc.kill(pid, c_int(9))
+            _ = libc.waitpid(pid, status, c_int(0))
             _remove(path)
             return (TIMED_OUT, String("timed out after ", timeout_ms // 1000, " s"))
         sleep(0.005)
