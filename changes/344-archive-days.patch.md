@@ -1,0 +1,1 @@
+- **Loaded GH Archive days are counted from the data**, not from table snapshots, which expire while the data stays, so the home page's coverage no longer shrinks. (#344)
