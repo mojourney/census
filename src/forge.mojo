@@ -12,6 +12,7 @@ from morca.tables import BatchBuilder
 from parquet import RecordBatch
 
 from cols import col, i32_at, i64_at, str_at
+from deps import norm_name
 from jscan import Range, each, field, path, text, timestamp_micros
 from lake import add_str_or_null, add_ts_or_null, forge_packages_schema, json_quote, try_load
 
@@ -224,6 +225,17 @@ def read_forge_rows() raises -> List[ForgePackage]:
 def read_forge() raises -> Forge:
     """`summarize_forge` of mojo.forge_packages."""
     return summarize_forge(read_forge_rows())
+
+
+def forge_repos(latest: List[ForgePackage]) -> Dict[String, String]:
+    """The repository that published each of the packages `latest`, by the
+    package's name as `deps.resolve` compares it (`norm_name`); those with
+    none left out."""
+    var out = Dict[String, String]()
+    for ref p in latest:
+        if p.repo:
+            out[norm_name(p.package)] = p.repo
+    return out^
 
 
 @fieldwise_init

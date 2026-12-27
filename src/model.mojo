@@ -12,6 +12,7 @@ from morca.tables import Table
 
 from cols import bool_at, col, has_col, i32_at, i64_at, is_valid, str_at, strs_at
 from deps import ForkOf, RepoDep, resolve
+from forge import forge_repos, read_forge
 from historyrows import repo_dep_rows
 from days import day_text
 from jscan import micros_to_iso
@@ -368,7 +369,8 @@ def _dependencies(mut libs: List[Library], names: Names) raises:
         repos.append(l.repo)
         stars[l.repo] = l.stars
     var g = resolve(
-        repos, rows, dep_forks(), names.current, conda_forge=conda_forge_names(), stars=stars
+        repos, rows, dep_forks(), names.current, conda_forge=conda_forge_names(), stars=stars,
+        forge=forge_repos(read_forge().latest),
     )
     for ref l in libs:
         if l.repo in g.declared:

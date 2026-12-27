@@ -281,7 +281,10 @@ mojo.repo_versions and replaced with it): a row per dependency (`relation`
 `depends`; `kind` `conda`, `pypi`, `git`, `url` or `path`; `dep_repo` the
 `owner/name` of a GitHub URL) and per name the repository publishes itself
 under (`provides`; `package`, `recipe`, `pyproject` or `workspace`), with
-the table or requirements list (`section`) and the file. Which of them are
+the table or requirements list (`section`) and the file; and a row per conda
+channel a pixi manifest lists (`channel`; `dep_name` the channel as written,
+`section` its place, `workspace.channels.0`), which repositories read before
+1.45.0 don't have. Which of them are
 Mojo libraries of the census, and the reverse counts, the console works out
 (`deps.resolve`), so they follow mojo.repos without a rerun."""
 

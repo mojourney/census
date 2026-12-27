@@ -37,6 +37,11 @@ def republishes() -> Dict[String, String]:
 
 comptime DEPENDS = "depends"
 """`relation` of a declared dependency."""
+comptime CHANNEL = "channel"
+"""`relation` of a conda channel a pixi manifest lists: `name` is the
+channel as written, `kind` `conda`, and `section` the table and the place in
+its list, from 0 (`workspace.channels.0`, `feature.docs.channels.1`), since
+pixi takes a package from the first channel that has it."""
 comptime PROVIDES = "provides"
 """`relation` of a name the repository publishes itself under: its
 `[package]` name (pixi-build), a recipe's `package.name`, a pyproject's
@@ -49,7 +54,7 @@ struct Dep(Copyable, Movable):
     pipeline knows)."""
 
     var relation: String
-    """`depends` or `provides`."""
+    """`depends`, `provides` or `channel`."""
     var kind: String
     """For `depends`: `conda` (a pixi/magic or recipe package), `pypi`,
     `git`, `url` or `path`. For `provides`: `package`, `recipe`, `pyproject`
@@ -442,6 +447,11 @@ def _toml_entry(
         var kind = String("pyproject") if pyproject and section == "project" else String("workspace")
         out.append(Dep(String(PROVIDES), kind^, _unquote(value), String(), section, file))
         return
+    if key == "channels" and (section == "workspace" or section == "project" or section.startswith("feature.")):
+        var urls = _array_strings(value)
+        for i in range(len(urls)):
+            out.append(Dep(String(CHANNEL), String("conda"), urls[i], String(), String(section, ".channels.", i), file))
+        return
     if pyproject and (
         (section == "project" and key == "dependencies")
         or section == "project.optional-dependencies"
@@ -825,6 +835,122 @@ struct _Census(Movable):
         return target^
 
 
+def is_forge(channel: String) -> Bool:
+    """Whether a manifest's channel is mojo-forge, which has two addresses:
+    `https://prefix.dev/mojo-forge` (and `repo.prefix.dev`) and
+    `https://forge.mojolang.org`; or it is named alone (`mojo-forge`, with a
+    `channel-alias`)."""
+    var c = _channel(channel)
+    return c == "mojo-forge" or c.endswith("prefix.dev/mojo-forge") or c.endswith("//forge.mojolang.org")
+
+
+def _is_conda_forge(channel: String) -> Bool:
+    var c = _channel(channel)
+    return c == "conda-forge" or c.endswith("/conda-forge")
+
+
+def _channel(channel: String) -> String:
+    """`channel` lowercased, without the slashes at its end."""
+    var c = String(channel.strip()).lower()
+    while c.endswith("/"):
+        var t = String(c[byte = : c.byte_length() - 1])
+        c = t^
+    return c^
+
+
+comptime _NO_FORGE = 0
+"""The channels don't have mojo-forge."""
+comptime _FORGE_FIRST = 1
+"""They have it, and conda-forge after it or not at all."""
+comptime _FORGE_LAST = 2
+"""They have it after conda-forge, whose packages come first."""
+
+
+def _feature(section: String) -> String:
+    """The feature of a table (`feature.docs.dependencies` and
+    `feature.docs.channels.0` give `docs`), or empty."""
+    if not section.startswith("feature."):
+        return String()
+    return String(section.split(".")[1])
+
+
+struct _Channels(Movable):
+    """Where mojo-forge is among the channels each repository's manifests
+    list."""
+
+    var first: Dict[String, Tuple[Int, Int]]
+    """By repository (lowercased, as its rows name it), file and feature (""
+    for the workspace), tab-separated: the places of mojo-forge and of
+    conda-forge in the list, -1 when it isn't there."""
+    var files: Dict[String, List[String]]
+    """The files of each repository that list channels for the workspace."""
+
+    def __init__(out self, rows: List[RepoDep]) raises:
+        self.first = Dict[String, Tuple[Int, Int]]()
+        self.files = Dict[String, List[String]]()
+        for ref rd in rows:
+            if rd.dep.relation != CHANNEL:
+                continue
+            var parts = rd.dep.section.split(".")
+            var place = Int(parts[len(parts) - 1])
+            var repo = rd.repo.lower()
+            var feature = _feature(rd.dep.section)
+            var key = String(repo, "\t", rd.dep.file, "\t", feature)
+            var at = self.first.get(key, (-1, -1))
+            if is_forge(rd.dep.name) and (at[0] < 0 or place < at[0]):
+                at = (place, at[1])
+            elif _is_conda_forge(rd.dep.name) and (at[1] < 0 or place < at[1]):
+                at = (at[0], place)
+            self.first[key] = at
+            if feature.byte_length() == 0:
+                _add_once(self.files, repo, rd.dep.file)
+
+    def forge(self, repo: String, d: Dep) raises -> Int:
+        """Whether the conda dependency `d` of `repo` can come from
+        mojo-forge, by the channels of its feature and then the workspace's,
+        as pixi orders them. A file that lists none (a `recipe.yaml`, a
+        member of a workspace) takes the repository's only list; with
+        several, which one it is built with isn't known."""
+        var low = repo.lower()
+        var file = d.file
+        if String(low, "\t", file, "\t") not in self.first and low in self.files:
+            ref files = self.files[low]
+            if len(files) == 1:
+                file = files[0]
+        var feature = _feature(d.section)
+        if feature.byte_length() > 0:
+            var own = self.first.get(String(low, "\t", d.file, "\t", feature), (-1, -1))
+            if own[0] >= 0:
+                return _FORGE_LAST if own[1] >= 0 and own[1] < own[0] else _FORGE_FIRST
+            if own[1] >= 0:
+                var after = self.first.get(String(low, "\t", file, "\t"), (-1, -1))
+                return _FORGE_LAST if after[0] >= 0 else _NO_FORGE
+        var at = self.first.get(String(low, "\t", file, "\t"), (-1, -1))
+        if at[0] < 0:
+            return _NO_FORGE
+        return _FORGE_LAST if at[1] >= 0 and at[1] < at[0] else _FORGE_FIRST
+
+
+def _forge_repo(
+    channels: _Channels,
+    forge: Dict[String, String],
+    repo: String,
+    d: Dep,
+    conda_forge: Dict[String, Bool],
+) raises -> String:
+    """The repository that published the mojo-forge package the dependency
+    `d` of `repo` is, or empty when it isn't one."""
+    if d.kind != "conda" or d.dep_repo.byte_length() > 0:
+        return String()
+    var n = norm_name(d.name)
+    if n not in forge:
+        return String()
+    var where = channels.forge(repo, d)
+    if where == _NO_FORGE or (where == _FORGE_LAST and n in conda_forge):
+        return String()
+    return forge[n]
+
+
 def _owner(repo: String) -> String:
     """The owner part of `owner/name`, lowercased."""
     var slash = repo.find("/").or_else(-1)
@@ -892,6 +1018,7 @@ def conda_lookups(
     repos: List[String],
     rows: List[RepoDep],
     aliases: Dict[String, String] = Dict[String, String](),
+    forge: Dict[String, String] = Dict[String, String](),
 ) raises -> Dict[String, List[String]]:
     """The `conda` dependencies of census repositories that `resolve` would
     match to a census repository by name (rules 2 and 3), by `norm_name`,
@@ -899,9 +1026,11 @@ def conda_lookups(
     each other spelling as written, lowercased (`lightbug_http`), once.
     Names with characters a package name can't have are left out. A name
     several repositories of that name publish is asked about whichever of
-    them `resolve` picks (it has the stars; this doesn't). What mojo_stats
-    asks anaconda.org about for mojo.dep_names."""
+    them `resolve` picks (it has the stars; this doesn't). So is a package of
+    mojo-forge (`forge`) for a repository that lists conda-forge before it.
+    What mojo_stats asks anaconda.org about for mojo.dep_names."""
     var census = _Census(repos, rows, aliases)
+    var channels = _Channels(rows)
     var none = Dict[String, Bool]()
     var no_stars = Dict[String, Int64]()
     var out = Dict[String, List[String]]()
@@ -920,9 +1049,10 @@ def conda_lookups(
             continue
         var me = census.by_lower[rd.repo.lower()]
         var target = census.by_name(d, me, none, no_stars)
-        if target == me:
+        var after = n in forge and channels.forge(rd.repo, d) == _FORGE_LAST
+        if not after and target == me:
             continue
-        if target.byte_length() == 0 and len(_named(census.provided, n)) < 2:
+        if not after and target.byte_length() == 0 and len(_named(census.provided, n)) < 2:
             continue
         _add_once(out, n, n)
         _add_once(out, n, String(d.name.strip()).lower())
@@ -937,6 +1067,7 @@ def resolve(
     republished: Dict[String, String] = republishes(),
     conda_forge: Dict[String, Bool] = Dict[String, Bool](),
     stars: Dict[String, Int64] = Dict[String, Int64](),
+    forge: Dict[String, String] = Dict[String, String](),
 ) raises -> DepGraph:
     """Each repository's dependencies that are census repositories, and the
     reverse.
@@ -964,6 +1095,14 @@ def resolve(
     - `git`: neither: it names one repository, and when that isn't in the
       census (and isn't a fork of a census repository) nothing else is;
     - `url` and `path`: neither.
+    Before rules 2 and 3, a `conda` dependency on a package of mojo-forge
+    (`forge`, by `norm_name`: the repository that published it, from
+    mojo.forge_packages) is that repository, as if by its URL, when the
+    manifest lists mojo-forge among its channels: whatever other repository
+    has the name, and whether or not conda-forge has it too, unless
+    conda-forge is listed first, as pixi takes a package from the first
+    channel that has it. One whose repository isn't known goes by its name.
+
     The toolchain and the other packages of Modular's channel (`toolchain`)
     don't resolve, nor does a repository to itself.
 
@@ -988,6 +1127,7 @@ def resolve(
     is a census repository."""
     var g = DepGraph()
     var census = _Census(repos, rows, aliases)
+    var channels = _Channels(rows)
     # Per repository, its targets, each True when declared directly and
     # False when reached only through a fork.
     var deps = Dict[String, Dict[String, Bool]]()
@@ -1007,8 +1147,11 @@ def resolve(
             declared[me][n] = d.name
         var target: String
         var direct = True
-        if d.dep_repo.byte_length() > 0:
-            var low = d.dep_repo.lower()
+        var dep_repo = d.dep_repo
+        if dep_repo.byte_length() == 0:
+            dep_repo = _forge_repo(channels, forge, rd.repo, d, conda_forge)
+        if dep_repo.byte_length() > 0:
+            var low = dep_repo.lower()
             target = census.by_lower.get(low, String())
             if target.byte_length() == 0 and low in forks:
                 ref f = forks[low]
@@ -1021,7 +1164,7 @@ def resolve(
         # A republish of a census repository (`republishes`): its upstream
         # too, as through a fork.
         var upstream = String()
-        var named = target.lower() if target.byte_length() > 0 else d.dep_repo.lower()
+        var named = target.lower() if target.byte_length() > 0 else dep_repo.lower()
         if named.byte_length() > 0 and named in republished:
             upstream = census.by_lower.get(republished.get(named, String()).lower(), String())
         if upstream.byte_length() > 0 and upstream != me:
