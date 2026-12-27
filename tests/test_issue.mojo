@@ -175,6 +175,14 @@ def test_inline_html() raises:
     assert_equal(inline_html("[x](y"), "[x](y")
 
 
+def test_emphasis() raises:
+    assert_equal(inline_html("a **bold *and* `x*y`** b"), "a <strong>bold <em>and</em> <code>x*y</code></strong> b")
+    assert_equal(inline_html("*[t](https://a.b)*, (*so*)"), '<em><a href="https://a.b">t</a></em>, (<em>so</em>)')
+    # What isn't emphasis stays as written.
+    for s in ["2 * 3 * 4", "a*b*c", "*args and **kwargs", "**open", "*", "**", "***", "*a*x"]:
+        assert_equal(inline_html(String(s)), String(s))
+
+
 def test_markdown_html() raises:
     var md = String(
         "Intro line one\nand two.\n\n",

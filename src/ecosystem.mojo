@@ -390,7 +390,7 @@ def _described(f: EcoFact) -> String:
     return String(": ", f.text) if f.text.byte_length() > 0 else String()
 
 
-def _forge_markdown(facts: List[EcoFact]) -> String:
+def forge_section(facts: List[EcoFact]) -> String:
     """The Forge section: how many packages mojo-forge has, the week's new
     ones, a line each, and the updated ones on one line; "" without a
     `forge` total."""
@@ -424,9 +424,14 @@ def _forge_markdown(facts: List[EcoFact]) -> String:
 
 
 def ecosystem_markdown(facts: List[EcoFact]) -> String:
-    """The section as Markdown: a sentence of totals, then new libraries,
-    rising ones, releases and mojo-forge's packages, each only when it has
-    something. Without a `stars` total the sentence says nothing of stars."""
+    """The section as Markdown, with mojo-forge's packages last."""
+    return String(census_section(facts), forge_section(facts))
+
+
+def census_section(facts: List[EcoFact]) -> String:
+    """A sentence of totals, then new libraries, rising ones and releases,
+    each only when it has something. Without a `stars` total the sentence
+    says nothing of stars."""
     var new = _total(facts, "new").or_else(0)
     var stars = _total(facts, "stars")
     var out = String(
@@ -467,5 +472,4 @@ def ecosystem_markdown(facts: List[EcoFact]) -> String:
                 line += " (pre-release)"
             out += line + "\n"
         out += "\n"
-    out += _forge_markdown(facts)
     return out^
