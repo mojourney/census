@@ -6,6 +6,7 @@ from std.os import getenv
 
 from contributors import RepoContributors, read_contributors
 from deps import Depended, most_depended
+from forge import Forge, ForgePackage, read_forge
 from listing import NEW_30D, NEW_LAST_MONTH, NEW_MONTH
 from model import (
     Gain,
@@ -74,6 +75,8 @@ struct RepoData(Copyable, Movable):
     """Its issues and pull requests (mojo.issues), summarized."""
     var contributors: RepoContributors
     """Its distinct commit authors, in all and by month (mojo.contributors)."""
+    var forge: List[ForgePackage]
+    """The packages it publishes on mojo-forge, by name (mojo.forge_packages)."""
 
     def __init__(out self):
         self.pts = List[Point]()
@@ -82,6 +85,7 @@ struct RepoData(Copyable, Movable):
         self.acts = List[MonthActivity]()
         self.issues = RepoIssues()
         self.contributors = RepoContributors.empty()
+        self.forge = List[ForgePackage]()
 
 
 def _duplicate(key: String, key_of: Dict[String, String], name_of: Dict[String, String]) -> Bool:
@@ -185,6 +189,8 @@ struct Cache(Movable):
     var weekly: List[WeeklyIssue]
     """Each week's issue of This Week in Mojo, newest first
     (`weekly_issues.read_issues`)."""
+    var forge: Forge
+    """mojo-forge's packages now, and how many it had each day."""
 
     def __init__(out self):
         self.ready = False
@@ -236,6 +242,7 @@ struct Cache(Movable):
         self.moved = Dict[String, String]()
         self.measures = Dict[String, Measure]()
         self.weekly = List[WeeklyIssue]()
+        self.forge = Forge()
 
     def _build(mut self, today: Int, var src: Sources) raises:
         var b = Builder(today)
@@ -403,6 +410,15 @@ struct Cache(Movable):
             if cur not in details:
                 details[cur] = RepoData()
             details[cur].contributors = e.value.copy()
+        # By the repository that published each package, under any name it had.
+        self.forge = read_forge()
+        for ref p in self.forge.latest:
+            if p.repo.lower() not in name_of:
+                continue
+            var cur = name_of[p.repo.lower()]
+            if cur not in details:
+                details[cur] = RepoData()
+            details[cur].forge.append(p.copy())
         self.loaded = activity_months()
         self.migrations_body = _migrations_body(rows) if len(rows) > 0 else String()
         self.version_rows = rows^

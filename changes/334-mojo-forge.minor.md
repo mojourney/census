@@ -1,0 +1,1 @@
+- **mojo-forge packages**: a new daily pipeline, mojo_forge, records every package of the mojo-forge channel in the new table `mojo.forge_packages`; the home page charts how many there are, and the page of a repo that publishes some links to them. (#334)

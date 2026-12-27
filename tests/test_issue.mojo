@@ -26,6 +26,7 @@ def _facts() -> List[EcoFact]:
         _f("rising", 1, "carol/one", 1, 9, ""),
         _f("release", 0, "acme/http", 512, 0, "v1.2.0", "Faster parsing"),
         _f("release", 1, "bob/json", 3, 1, "v0.1.0-rc1"),
+        # An issue's facts from before the Forge section: not shown.
         _f("version", 0, "", 7, 0, "26.1"),
         _f("total", 0, "", 3, 0, "new"),
         _f("total", 1, "", 25, 0, "active"),
@@ -57,7 +58,35 @@ def test_ecosystem_markdown() raises:
     )
     assert_true("[v0.1.0-rc1](https://github.com/bob/json/releases/tag/v0.1.0-rc1) (pre-release)\n" in md, md)
     assert_false("- And " in md[byte = md.find("### Releases").or_else(0) :], md)
-    assert_true("- 7 repos moved to Mojo `26.1`.\n" in md, md)
+    assert_false("26.1" in md, md)
+    assert_false("Forge" in md, md)
+
+
+def _package(kind: String, rank: Int, repo: String, package: String, version: String) -> EcoFact:
+    return EcoFact(kind, rank, repo, 0, 0, package, version, String("https://prefix.dev/p/", package))
+
+
+def test_forge_section() raises:
+    var facts = _facts()
+    facts.append(_package("forge_new", 1, "", "loose", "0.1"))
+    facts.append(_package("forge_new", 0, "acme/http", "acme-http", "1.2.0"))
+    facts.append(_package("forge_updated", 0, "acme/toml", "toml", "2.0"))
+    facts.append(_package("forge_updated", 1, "acme/toml", "toml-cli", "2.1"))
+    facts.append(_f("total", 3, "", 56, 0, "forge"))
+    facts.append(_f("total", 4, "", 5, 0, "forge_new"))
+    facts.append(_f("total", 5, "", 2, 0, "forge_updated"))
+    var md = ecosystem_markdown(facts)
+    assert_true(
+        md.endswith(
+            "### Forge\n\n[mojo-forge](https://prefix.dev/channels/mojo-forge), the community channel for"
+            " Mojo packages, has 56 packages: 5 new this week and 2 updated.\n\n"
+            "- [acme-http](https://prefix.dev/p/acme-http) 1.2.0, from [acme/http](https://github.com/acme/http)\n"
+            "- [loose](https://prefix.dev/p/loose) 0.1\n"
+            "- And 3 more on [mojo-forge](https://prefix.dev/channels/mojo-forge).\n\n"
+            "Updated: [toml](https://prefix.dev/p/toml) 2.0, [toml-cli](https://prefix.dev/p/toml-cli) 2.1.\n\n"
+        ),
+        md,
+    )
 
 
 def test_ecosystem_quiet_week() raises:
@@ -82,7 +111,6 @@ def test_ecosystem_without_stars() raises:
     assert_false("star" in md, md)
     assert_true("### New libraries" in md, md)
     assert_true("### Releases" in md, md)
-    assert_true("### Mojo versions" in md, md)
 
 
 def test_week_gains() raises:
