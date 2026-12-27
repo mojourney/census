@@ -213,7 +213,9 @@ comptime HOW_PIPELINES = (
     " <a href='https://prefix.dev/channels/mojo-forge' rel=noopener>mojo-forge</a>,"
     " the community channel for Mojo packages, daily at 05:30 UTC into"
     " <code>mojo.forge_packages</code>. A package belongs to the repo whose GitHub"
-    " workflow uploaded it, as its attestation says, whatever its name.</li>"
+    " workflow uploaded it, as its attestation says, whatever its name. The home"
+    " page's chart is that count per day; its days before 2026-12-27, the first"
+    " one read, are from when the packages were first uploaded.</li>"
     "<li><a href='"
     + MORCA_UI
     + "/pipelines/mojo_issues' rel=noopener>mojo_issues</a> fetches each repo's new and"

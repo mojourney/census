@@ -228,6 +228,8 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   `repo` is the GitHub repository whose workflow uploaded the package's
   latest file, from its attestation, not a match by name (`src/forge.mojo`):
   the repo's page links to its packages, and the home page charts the count.
+  The chart's days before the first partition count that day's packages by
+  when they were first uploaded.
   A rerun of a day replaces its rows. `tests/test_forge.mojo` tests it
   without the network.
 - **`pipelines/mojo_embed.mojo`**: daily at 07:00 UTC (daily partitions

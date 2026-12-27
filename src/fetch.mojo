@@ -10,7 +10,8 @@ is set (morca gives runs the secret registered with `--secret`); without it
 the REST API allows 60 requests an hour, which is enough for a local run.
 """
 
-from std.ffi import external_call
+import libc
+from std.ffi import c_int, c_size_t
 from std.memory import unsafe_memcpy
 from std.memory.alloc import unsafe_alloc
 from std.os import getenv
@@ -109,12 +110,11 @@ any page size, so every boundary it unmaps at is page-aligned."""
 
 def _map(size: Int) raises -> Int:
     """`size` bytes of fresh anonymous memory (`mmap`), by address."""
-    comptime PROT_READ_WRITE: Int = 3
-    comptime MAP_PRIVATE: Int = 2
-    comptime MAP_ANON: Int = 0x1000 if CompilationTarget.is_macos() else 0x20
-    # The signature memory-region declares, which the same program links.
-    var p = external_call["mmap", Int](
-        0, size, PROT_READ_WRITE, MAP_PRIVATE | MAP_ANON, -1, Int64(0)
+    comptime PROT_READ_WRITE: c_int = 3
+    comptime MAP_PRIVATE: c_int = 2
+    comptime MAP_ANON: c_int = 0x1000 if CompilationTarget.is_macos() else 0x20
+    var p = Int(
+        libc.mmap(c_size_t(size), PROT_READ_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0)
     )
     if p == -1 or p == 0:
         raise Error("download: can't map ", size, " bytes")
@@ -123,7 +123,10 @@ def _map(size: Int) raises -> Int:
 
 def _unmap(addr: Int, size: Int):
     if size > 0:
-        _ = external_call["munmap", Int32](addr, size)
+        _ = libc.munmap(
+            MutPointer[UInt8, MutUnsafeUntrackedOrigin](unsafe_from_address=addr),
+            c_size_t(size),
+        )
 
 
 struct _Conn(Movable):

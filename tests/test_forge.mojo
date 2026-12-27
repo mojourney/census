@@ -98,6 +98,20 @@ def _published(package: String, day: Int, version: String, first: Int, last: Int
     return ForgePackage(package, Int64(day), 0, version, "a/b", "", Int64(last) * US, Int64(first) * US)
 
 
+def test_days_before_the_first_read() raises:
+    """They count the first day's packages by their first upload; later rows
+    and packages without a date add nothing to them."""
+    var rows: List[ForgePackage] = [
+        _published("a", 100, "1.0", 96, 99), _published("b", 100, "1.0", 98, 98), _published("c", 100, "1.0", 98, 98),
+        _published("d", 100, "1.0", 100, 100), _on("undated", 100),
+        _published("a", 101, "1.0", 96, 99), _published("late", 101, "1.0", 97, 101),
+    ]
+    var f = summarize_forge(rows)
+    assert_equal(f.counted_from, 100)
+    assert_equal(f.days, [Int64(96), Int64(97), Int64(98), Int64(99), Int64(100), Int64(101)])
+    assert_equal(f.counts, [Int64(1), Int64(1), Int64(3), Int64(3), Int64(5), Int64(2)])
+
+
 def test_forge_week() raises:
     # The week of days 100 to 106.
     var rows: List[ForgePackage] = [

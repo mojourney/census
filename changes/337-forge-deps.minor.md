@@ -1,1 +1,0 @@
-- **Depends on / Used by follow mojo-forge**: a repo that lists the mojo-forge channel and depends on one of its packages is now linked to the repo that published it, also when conda-forge has a package of the same name. (#337)
