@@ -3,6 +3,14 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.47.0 - 2026-12-27
+
+- **A shorter top on the home page**: what the census is and its coverage moved into the "?" beside the title, so the Growth charts start higher. (#343)
+
+- **Loaded GH Archive days are counted from the data**, not from table snapshots, which expire while the data stays, so the home page's coverage no longer shrinks. (#344)
+
+- **Write This Week in Mojo around its sections**: `/editor/weekly` holds the editor's text for a week, with placeholders such as `{{mojo}}` that weekly_digest fills in; a week without a text is assembled as before. Issues can use `**bold**` and `*italics*`. (#345)
+
 ## 1.46.0 - 2026-12-27
 
 - **C declarations come from `libc`.** The census calls C through the shared [`libc`](https://github.com/magmalake/libc.mojo) package, and pins the Morca, dista and library revisions that do too (#340).

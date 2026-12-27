@@ -1,1 +1,0 @@
-- **A shorter top on the home page**: what the census is and its coverage moved into the "?" beside the title, so the Growth charts start higher. (#343)

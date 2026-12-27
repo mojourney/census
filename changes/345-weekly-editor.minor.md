@@ -1,1 +1,0 @@
-- **Write This Week in Mojo around its sections**: `/editor/weekly` holds the editor's text for a week, with placeholders such as `{{mojo}}` that weekly_digest fills in; a week without a text is assembled as before. Issues can use `**bold**` and `*italics*`. (#345)
