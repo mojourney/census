@@ -8,6 +8,14 @@
 # newest release first.
 
 [[version]]
+version = "1.44.0"
+
+[[version.step]]
+id = "mojo-forge-first-run"
+when = "after"
+manual = "mojo_forge (new) runs daily at 05:30 UTC; the Forge section of the next weekly issue needs a run from Sunday or later (UTC): morca backfill mojo_forge <today, UTC>."
+
+[[version]]
 version = "1.41.0"
 
 [[version.step]]
