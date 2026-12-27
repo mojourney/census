@@ -882,12 +882,14 @@ comptime FORGE_PACKAGES_SCHEMA = (
     '{"id":4,"name":"version","required":true,"type":"string"},'
     '{"id":5,"name":"repo","required":false,"type":"string"},'
     '{"id":6,"name":"summary","required":false,"type":"string"},'
-    '{"id":7,"name":"published_at","required":false,"type":"timestamptz"}]}'
+    '{"id":7,"name":"published_at","required":false,"type":"timestamptz"},'
+    '{"id":8,"name":"first_published","required":false,"type":"timestamptz"}]}'
 )
 """The packages of the mojo-forge channel on prefix.dev (`forge.ForgePackage`),
 one row per package and day (mojo_forge), so a day's rows are the number of
 packages published there. `version` is the latest, `published_at` when a file
-of the package was last added, and `repo` the GitHub repository whose workflow
+of the package was last added, `first_published` when its oldest file still
+there was, and `repo` the GitHub repository whose workflow
 published it, from the file's attestation; null without one."""
 
 

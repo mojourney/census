@@ -224,7 +224,7 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   [mojo-forge](https://prefix.dev/channels/mojo-forge), the community
   channel for Mojo packages, from prefix.dev's GraphQL API into
   `mojo.forge_packages`: one row per package and day (latest version,
-  summary, when last published), so a day's rows are the channel's size.
+  summary, when first and last published), so a day's rows are the channel's size.
   `repo` is the GitHub repository whose workflow uploaded the package's
   latest file, from its attestation, not a match by name (`src/forge.mojo`):
   the repo's page links to its packages, and the home page charts the count.
@@ -298,7 +298,8 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   libraries, the ones with commits (`mojo.commits`), the stars gained and the
   libraries that gained the most (`mojo.repo_stats`' daily counts, Monday to
   Monday), the releases GH Archive has (listed, not counted: it has few) and
-  the Mojo versions repositories moved to (`src/ecosystem.mojo`), as the
+  the packages new or updated on mojo-forge (`mojo.forge_packages`)
+  (`src/ecosystem.mojo`), as the
   console counts them, a library without a description on GitHub with its
   README's first sentence (`src/readme.mojo`), into `digest.ecosystem`; `draft_issue` puts the two
   sections together as Markdown and HTML (`src/issue.mojo`) in

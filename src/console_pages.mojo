@@ -72,7 +72,7 @@ def site_pages() -> List[SitePage]:
             "This Week in Mojo",
             (
                 "The weekly issues: what changed in Mojo and MAX in modular/modular, and the"
-                " ecosystem's new libraries, rising ones, releases and Mojo version moves;"
+                " ecosystem's new libraries, rising ones, releases and mojo-forge packages;"
                 " each issue is at /weekly/<week> (`2026-W49`) and all are in the RSS feed"
                 " /weekly/feed.xml."
             ),

@@ -776,7 +776,7 @@ def test_growth_range() raises:
 
 
 def _forge_package(package: String, day: Int64) -> ForgePackage:
-    return ForgePackage(package, day, 0, "1.3.3", "acme/http", "", 0)
+    return ForgePackage(package, day, 0, "1.3.3", "acme/http", "", 0, 0)
 
 
 def test_forge_packages() raises:

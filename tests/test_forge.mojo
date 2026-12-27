@@ -13,6 +13,7 @@ from forge import (
     forge_query,
     forge_rows,
     forge_url,
+    forge_week,
     github_repo,
     parse_forge,
     summarize_forge,
@@ -29,7 +30,7 @@ comptime ANSWER = (
     '"latestVersion":{"version":"0.4.6"},"variants":{"page":[{"attestations":{"page":[{"certificateMetadata":null},'
     '{"certificateMetadata":{"fulcioExtensions":{"sourceRepositoryUri":"https://github.com/thatstoasty/mist"}}}]}}]}},'
     '{"name":"bare","summary":"No attestation","lastCreatedDate":"2026-12-22T10:00:01+00:00",'
-    '"latestVersion":{"version":"0.1.0"},"variants":{"page":[{"attestations":{"page":[]}}]}}]}}}}'
+    '"latestVersion":{"version":"0.1.0"},"variants":{"page":[{"attestations":{"page":[]}}]},"first":{"page":[{"createdAt":"2026-12-18T19:11:52.464851+00:00"}]}}]}}}}'
 )
 
 
@@ -47,6 +48,8 @@ def test_parse() raises:
     assert_equal(p.packages[1].summary, "")
     assert_equal(p.packages[1].published_at, 0)
     assert_equal(p.packages[2].repo, "")
+    assert_equal(p.packages[2].first_published // 86_400_000_000, days_of("2026-12-18"))
+    assert_equal(p.packages[0].first_published, 0)
 
 
 def test_parse_refuses_an_error() raises:
@@ -74,7 +77,7 @@ def test_batch_round_trip() raises:
 
 
 def _on(package: String, day: Int64) -> ForgePackage:
-    return ForgePackage(package, day, 0, "1.0", "a/b", "", 0)
+    return ForgePackage(package, day, 0, "1.0", "a/b", "", 0, 0)
 
 
 def test_packages_per_day() raises:
@@ -88,6 +91,37 @@ def test_packages_per_day() raises:
     assert_equal(len(f.latest), 3)
     assert_equal(f.latest[0].package, "a")
     assert_equal(f.latest[2].package, "c")
+
+
+def _published(package: String, day: Int, version: String, first: Int, last: Int) -> ForgePackage:
+    comptime US = Int64(86_400_000_000)
+    return ForgePackage(package, Int64(day), 0, version, "a/b", "", Int64(last) * US, Int64(first) * US)
+
+
+def test_forge_week() raises:
+    # The week of days 100 to 106.
+    var rows: List[ForgePackage] = [
+        _published("old", 107, "1", 90, 95),
+        _published("bumped", 107, "2", 90, 103),
+        # Its file of day 107 is the next week's; day 106's row has this one's.
+        _published("again", 106, "2", 90, 105), _published("again", 107, "3", 90, 107),
+        _published("new", 107, "1", 100, 100),
+        _published("later", 107, "1", 107, 107),
+        # Gone by the last day.
+        _published("deleted", 105, "1", 101, 101),
+    ]
+    var w = forge_week(rows, 100).value().copy()
+    assert_equal(w.total, 4)
+    assert_equal(len(w.new), 1)
+    assert_equal(w.new[0].package, "new")
+    assert_equal(len(w.updated), 2)
+    assert_equal(w.updated[0].package, "again")
+    assert_equal(w.updated[0].version, "2")
+    assert_equal(w.updated[1].package, "bumped")
+    # Rows that stop before the week's last day, no rows, no package yet.
+    assert_true(not forge_week(rows, 102))
+    assert_true(not forge_week(List[ForgePackage](), 100))
+    assert_true(not forge_week(rows, 50))
 
 
 def main() raises:

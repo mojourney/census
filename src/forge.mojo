@@ -39,6 +39,9 @@ struct ForgePackage(Copyable, Movable):
     var summary: String
     var published_at: Int64
     """When its latest file was added, microseconds; 0 when not given."""
+    var first_published: Int64
+    """When its oldest file still there was added, microseconds; 0 when not
+    given."""
 
 
 @fieldwise_init
@@ -58,12 +61,15 @@ def forge_url(package: String) -> String:
 
 def forge_query(page: Int) -> String:
     """The GraphQL request for page `page` (from 0) of the channel's
-    packages, each with its latest file's attestations."""
+    packages, each with its latest file's attestations and its oldest
+    file's date."""
     var q = String(
         '{ channel(name: "', FORGE_CHANNEL, '") { packages(limit: ', FORGE_PAGE_SIZE, ", page: ", page,
         ") { totalCount pages page { name summary lastCreatedDate latestVersion { version }",
         " variants(limit: 1) { page { attestations { page { certificateMetadata {",
-        " fulcioExtensions { sourceRepositoryUri } } } } } } } } } }",
+        " fulcioExtensions { sourceRepositoryUri } } } } } }",
+        " first: variants(limit: 1, orderBy: {byField: {field: CREATED_AT, direction: ASC}})",
+        " { page { createdAt } } } } } }",
     )
     return String('{"query":', json_quote(q), "}")
 
@@ -100,6 +106,9 @@ def parse_forge(body: String, as_of: Int64, fetched: Int64) raises -> ForgePage:
         raise Error("prefix.dev: no packages in its answer: ", String(body[byte = : min(len(b), 300)]))
     var out = List[ForgePackage]()
     for p in each(b, field(b, packages, "page")):
+        var first = Int64(0)
+        for v in each(b, path(b, p, "first", "page")):
+            first = timestamp_micros(b, field(b, v, "createdAt"))
         out.append(ForgePackage(
             text(b, field(b, p, "name")),
             as_of,
@@ -108,6 +117,7 @@ def parse_forge(body: String, as_of: Int64, fetched: Int64) raises -> ForgePage:
             _source_repo(b, p),
             text(b, field(b, p, "summary")),
             timestamp_micros(b, field(b, p, "lastCreatedDate")),
+            first,
         ))
     return ForgePage(Int(total), Int(pages), out^)
 
@@ -122,6 +132,7 @@ def forge_batch(rows: List[ForgePackage]) raises -> RecordBatch:
     var c_repo = b.col("repo")
     var c_summary = b.col("summary")
     var c_published = b.col("published_at")
+    var c_first = b.col("first_published")
     for ref r in rows:
         b.add_str(c_package, r.package)
         b.add_int(c_as_of, r.as_of)
@@ -130,6 +141,7 @@ def forge_batch(rows: List[ForgePackage]) raises -> RecordBatch:
         add_str_or_null(b, c_repo, r.repo)
         add_str_or_null(b, c_summary, r.summary)
         add_ts_or_null(b, c_published, r.published_at)
+        add_ts_or_null(b, c_first, r.first_published)
     return b^.build()
 
 
@@ -143,6 +155,7 @@ def forge_rows(b: RecordBatch) raises -> List[ForgePackage]:
     var c_repo = col(b, "repo")
     var c_summary = col(b, "summary")
     var c_published = col(b, "published_at")
+    var c_first = col(b, "first_published")
     for r in range(b.num_rows):
         out.append(ForgePackage(
             str_at(b.column(c_package), r),
@@ -152,6 +165,7 @@ def forge_rows(b: RecordBatch) raises -> List[ForgePackage]:
             str_at(b.column(c_repo), r),
             str_at(b.column(c_summary), r),
             i64_at(b.column(c_published), r),
+            i64_at(b.column(c_first), r),
         ))
     return out^
 
@@ -197,12 +211,62 @@ def summarize_forge(rows: List[ForgePackage]) raises -> Forge:
     return out^
 
 
-def read_forge() raises -> Forge:
-    """`summarize_forge` of mojo.forge_packages; empty before mojo_forge has
-    run."""
+def read_forge_rows() raises -> List[ForgePackage]:
+    """Every row of mojo.forge_packages; none before mojo_forge has run."""
     var rows = List[ForgePackage]()
     var t = try_load("mojo", "forge_packages")
     if t and t.value().metadata.has_current_snapshot:
         for b in t.value().scan().to_batches():
             rows.extend(forge_rows(b))
-    return summarize_forge(rows)
+    return rows^
+
+
+def read_forge() raises -> Forge:
+    """`summarize_forge` of mojo.forge_packages."""
+    return summarize_forge(read_forge_rows())
+
+
+@fieldwise_init
+struct ForgeWeek(Copyable, Movable):
+    """What the channel published in a week."""
+
+    var total: Int
+    """The packages it had at the week's end."""
+    var new: List[ForgePackage]
+    """The ones first published in the week, by name."""
+    var updated: List[ForgePackage]
+    """The older ones with a file added in the week, by name, each as of the
+    last such file the census saw."""
+
+
+def forge_week(rows: List[ForgePackage], first_day: Int) raises -> Optional[ForgeWeek]:
+    """The week of seven days from `first_day`, from the rows of
+    `mojo.forge_packages`. New packages go by the date of their first file,
+    not by comparing two days' rows, so a week before mojo_forge first ran
+    has them too. None when the newest row is from before the week's last day
+    (mojo_forge behind, or never run), or the channel had no package yet."""
+    var lo = Int64(first_day) * 86_400_000_000
+    var hi = Int64(first_day + 7) * 86_400_000_000
+    var latest = summarize_forge(rows).latest.copy()
+    if len(latest) == 0 or latest[0].as_of < Int64(first_day + 6):
+        return None
+    # Each package's newest file of the week, on whichever day it was seen:
+    # one added after the week hides it from the later days' rows.
+    var last = Dict[String, ForgePackage]()
+    for ref r in rows:
+        if r.published_at < lo or r.published_at >= hi:
+            continue
+        if r.package not in last or last[r.package].published_at < r.published_at:
+            last[r.package] = r.copy()
+    var out = ForgeWeek(0, List[ForgePackage](), List[ForgePackage]())
+    for ref p in latest:
+        if p.first_published >= hi:
+            continue
+        out.total += 1
+        if p.first_published >= lo:
+            out.new.append(last[p.package].copy() if p.package in last else p.copy())
+        elif p.package in last:
+            out.updated.append(last[p.package].copy())
+    if out.total == 0:
+        return None
+    return out^
