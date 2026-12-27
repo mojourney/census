@@ -86,12 +86,13 @@ zstd-mojo = { git = "https://github.com/magmalake/zstd.mojo.git", rev = "0921458
 snappy-mojo = { git = "https://github.com/magmalake/snappy.mojo.git", rev = "861a8ae0a136eb8300fc35eab671826b65bb22a4" }
 parquet-mojo = { git = "https://github.com/magmalake/parquet.mojo.git", rev = "64f182032873b7caf069bec5a9fdc64041ac1489" }
 deflate-mojo = { git = "https://github.com/magmalake/deflate.mojo.git", rev = "5a79334d549ccfabadcee78a83d3092d210ce0f1" }
-sqlite-mojo = { git = "https://github.com/magmalake/sqlite.mojo.git", rev = "fa7a325f59b93ca3d8c0e1c368f9231f89ffe7c4" }
+# The SQLite run store's: morca and iceberg pin it too.
+sqlite = { git = "https://github.com/ehsanmok/sqlite", rev = "ce6c5d990506e03e4330af768e4a5813e54d5622" }
 avro-mojo = { git = "https://github.com/magmalake/avro.mojo.git", rev = "c39702407cb50150447b6cdba1f747a3f099a452" }
 roaring-mojo = { git = "https://github.com/magmalake/roaring.mojo.git", rev = "f12b8a370a769d0698240e8d88809d92c14e06f4" }
 hashes-mojo = { git = "https://github.com/magmalake/hashes.mojo.git", rev = "979edcd0dcd487eaf0a768b36bc4b65fb18b67c1" }
-iceberg-mojo = { git = "https://github.com/magmalake/iceberg.mojo.git", rev = "7920f7cfb37543834035694746c67a229b3102e2" }
-morca-mojo = { git = "https://github.com/morca-dev/morca.git", rev = "2a6a571dcac39b23b1ff1c4b8e91ca45da427b1b" }
+iceberg-mojo = { git = "https://github.com/magmalake/iceberg.mojo.git", rev = "5929d0b6b988e4768fbe4b62bca11124923181e0" }
+morca-mojo = { git = "https://github.com/morca-dev/morca.git", rev = "1037d5fbba19b28a3d87f701f8777d2217fda1ac" }
 # mojo_embed's sentence embeddings; brings max-core (its matmul kernels).
 encoder-mojo = { git = "https://github.com/magmalake/encoder.mojo.git", rev = "4c0888059412b4bfe464b3f595b22b954c836e6f" }
 postgresql = ">=18.4,<19"
