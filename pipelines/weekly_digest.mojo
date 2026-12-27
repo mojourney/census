@@ -2,7 +2,7 @@
 before it is sent: a section on what changed in Mojo and MAX in
 modular/modular, drafted by GLM 5.3 on Modular Cloud from the week's facts
 (`digest.modular` to `digest.drafts`), and a section on the ecosystem the
-census sees (new libraries, rising ones, releases, Mojo version moves),
+census sees (new libraries, rising ones, releases, packages on mojo-forge),
 counted from its tables with no model (`digest.ecosystem`), with a
 spotlight on one community library, a different one each week: the
 editor's queued choice with the highest priority, else the most active
@@ -39,7 +39,8 @@ earlier run of that week wrote.
 libraries whose first Mojo commit is in the week, how many had commits
 (mojo.commits), the stars gained and the libraries that gained the most
 (the daily counts in mojo.repo_stats, Monday to Monday), the releases
-GH Archive has, listed but not counted, and the Mojo versions repositories moved to, incidental
+GH Archive has, listed but not counted, and the packages new or updated on
+mojo-forge (mojo.forge_packages, which mojo_forge fills daily), incidental
 Mojo repos left out, as the console counts them. A library without a
 description on GitHub gets the first sentence of its README. A week's rows replace the
 ones an earlier run wrote.
@@ -123,7 +124,7 @@ from lake import (
     DIGEST_ISSUES,
     DIGEST_MODULAR,
     DIGEST_SPOTLIGHTS,
-    MIGRATIONS,
+    FORGE_PACKAGES,
     RELEASES,
     REPO_STATS,
     REPOS,
@@ -740,7 +741,7 @@ comptime EcosystemWeekStep = Step[
     Mapped,
     after=ModularWeekStep,
     retries=1,
-    reads=[REPOS, COMMITS, REPO_STATS, RELEASES, MIGRATIONS],
+    reads=[REPOS, COMMITS, REPO_STATS, RELEASES, FORGE_PACKAGES],
     replaces=[DIGEST_ECOSYSTEM],
 ]
 # `Gather`: once per run, so the run's weeks take their spotlights in
@@ -755,7 +756,7 @@ comptime SpotlightStep = Step[
     Gather,
     after=EcosystemWeekStep,
     retries=1,
-    reads=[REPOS, COMMITS, REPO_STATS, RELEASES, MIGRATIONS, DIGEST_SPOTLIGHTS],
+    reads=[REPOS, COMMITS, REPO_STATS, RELEASES, DIGEST_SPOTLIGHTS],
     writes=[DIGEST_SPOTLIGHTS],
 ]
 # `Gather` after `Gather`: once per run, with every week's `ModularWeek`. It reads the

@@ -119,7 +119,7 @@ def archive_body(issues: List[WeeklyIssue]) -> String:
     var h = String(
         "<div class=prose><h1>This Week in Mojo</h1>",
         "<p class=lead>Each week, what changed in Mojo and MAX in modular/modular, and what the",
-        " Mojo ecosystem shipped: new libraries, rising ones, releases and Mojo version moves,",
+        " Mojo ecosystem shipped: new libraries, rising ones, releases and packages on mojo-forge,",
         " from the census.</p>",
         signup_form(),
         _feed_link(),
