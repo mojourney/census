@@ -3,6 +3,13 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.46.0 - 2026-12-27
+
+- **C declarations come from `libc`.** The census calls C through the shared [`libc`](https://github.com/magmalake/libc.mojo) package, and pins the Morca, dista and library revisions that do too (#340).
+
+- **Growth and Rising come first on the home page**, ahead of the Mojo versions and categories, and the mojo-forge chart leads Growth and reaches back to the first upload, 2026-12-18. (#341)
+- **A `mojo_versions` run alone now refreshes the console**: it watches `mojo.repo_versions` and `mojo.repo_deps` too, so new dependency links show at its next look instead of when another table changes. (#341)
+
 ## 1.45.0 - 2026-12-27
 
 - **No libcurl in the image.** S3 and HTTP requests run on objectstore's own transport (evloop and OpenSSL), which reads no proxy variables (#333).
