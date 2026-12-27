@@ -487,6 +487,23 @@ def _incidental_note(n: Int) -> String:
     )
 
 
+def _title(coverage: String = String()) -> String:
+    """The page's title, with what the census is and its `coverage` in the
+    help beside it, so the charts start high on the page."""
+    return String(
+        "<h1>Mojourney: the Mojo ecosystem census",
+        _help(
+            "h-census", "the census",
+            String(
+                "How the Mojo language is being used on GitHub: the repos that contain Mojo, found in",
+                " GH Archive, with their whole git history read. An independent project, not affiliated",
+                " with Modular.", coverage,
+            ),
+        ),
+        "</h1>",
+    )
+
+
 def overview(req: Request, c: Cache) raises -> Response:
     if _raw_query(req).byte_length() > 0 and (
         req.query_param("sort").byte_length() > 0
@@ -501,13 +518,8 @@ def overview(req: Request, c: Cache) raises -> Response:
         ref ov = c.ov
         var estimate = req.query_param("estimate") == "1"
         var rng = growth_range(req)
-        var h = String(
-            "<h1>Mojourney: the Mojo ecosystem census</h1><p class=lead>How the Mojo language is being used on GitHub:",
-            " the repos that contain Mojo, found in GH Archive, with their whole git history",
-            " read. An independent project, not affiliated with Modular.</p>",
-            weekly_teaser(c.weekly),
-        )
         if ov.repos == 0:
+            var h = String(_title(), weekly_teaser(c.weekly))
             h.write(
                 _empty(
                     "No repos yet",
@@ -533,11 +545,14 @@ def overview(req: Request, c: Cache) raises -> Response:
             " repos whose git history is read, ", hist_pct, " of the ", _n(Int64(ov.repos)),
             " found so far. ", hist_a, "mojo_history's keys</a> show which are read.",
         )
+        var coverage = String(
+            "<br><br><b>Coverage:</b> git histories read for ", hist_a, hist_of, "</a> (", hist_pct,
+            "); GH Archive loaded for ", days_a, days_of, "</a> since ", day_text(Int64(ARCHIVE_START)),
+            " (", days_pct, "). Numbers that rest on either are partial and grow as the pipelines catch up.",
+            _incidental_note(ov.incidental),
+        )
+        var h = String(_title(coverage), weekly_teaser(c.weekly))
         h.write(
-            "<p class=cov><b>Coverage:</b> git histories read for ", hist_a, hist_of, "</a> (", hist_pct,
-            "); GH Archive loaded for ", days_a, days_of, "</a> since <span class=nw>", day_text(Int64(ARCHIVE_START)),
-            "</span> (", days_pct, "). Numbers that rest on either are partial and grow as the pipelines catch up.",
-            _incidental_note(ov.incidental), "</p>",
             "<div class=kpis>",
             _kpi(
                 "Repos", String("<a href='/repos'>", _n(Int64(ov.repos)), "</a>"),

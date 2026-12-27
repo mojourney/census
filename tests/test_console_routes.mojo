@@ -761,6 +761,11 @@ def test_growth_range() raises:
     var r = _router_of(c^)
     # By default, the last 12 months: 2024-09 and on.
     var home = _body(_get(r, "/"))
+    # What the census is and its coverage are in the title's help, not above
+    # the charts.
+    assert_true("<h1>Mojourney: the Mojo ecosystem census<span class=hq>" in home)
+    assert_true("not affiliated with Modular.<br><br><b>Coverage:</b> git histories read for " in home)
+    assert_false("<p class=lead>" in home or "<p class=cov>" in home)
     # Growth comes first, then the rankings, then the versions.
     var growth = home.find("<h2 id=growth>Growth").or_else(-1)
     var rising = home.find("<h2>Rising").or_else(-1)
