@@ -1,4 +1,0 @@
-[[step]]
-id = "mojo-versions-channels"
-when = "after"
-manual = "Repos already read have no channels in mojo.repo_deps yet, so their mojo-forge dependencies aren't linked: read them again with morca backfill --rerun mojo_versions @all."

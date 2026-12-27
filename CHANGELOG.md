@@ -3,6 +3,16 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.45.0 - 2026-12-27
+
+- **No libcurl in the image.** S3 and HTTP requests run on objectstore's own transport (evloop and OpenSSL), which reads no proxy variables (#333).
+
+- **Depends on / Used by follow mojo-forge**: a repo that lists the mojo-forge channel and depends on one of its packages is now linked to the repo that published it, also when conda-forge has a package of the same name. (#337)
+
+**After deploying** (deploy.sh shows these and runs the commands):
+
+- Repos already read have no channels in mojo.repo_deps yet, so their mojo-forge dependencies aren't linked: read them again with morca backfill --rerun mojo_versions @all.
+
 ## 1.44.0 - 2026-12-27
 
 - **git in the image has its own libcurl.** Clones and fetches over HTTPS no longer use the pixi environment's libcurl, and the image keeps libbrotlienc for brotli-mojo 0.3.0 (#332).
