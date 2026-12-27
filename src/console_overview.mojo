@@ -1,6 +1,7 @@
-"""The console's home page (`/`): the headline cards, the repos per Mojo
-version as donuts, the growth curves, Rising, Most stars, Most active and Most depended
-on."""
+"""The console's home page (`/`): the headline cards, the growth curves,
+Rising, Most stars, Most active and Most depended on, then the repos per Mojo
+version as donuts and per category. What changes comes first, for returning
+readers."""
 
 from flare.http import Request, Response, html_escape, internal_error, redirect
 from morca.civil import now
@@ -122,8 +123,10 @@ def _forge_card(f: Forge, r: String) -> String:
         "Packages on mojo-forge", labels, names, series, colors, False,
         String(
             "The packages on <a href='", FORGE_URL, "' rel=noopener>mojo-forge</a>, the community channel for",
-            " Mojo packages on prefix.dev, counted once a day since ", day_text(f.days[0]),
-            ". A repo that publishes some links to them from its page.",
+            " Mojo packages on prefix.dev, counted once a day since ", day_text(f.counted_from), ".",
+            " The days before are from when those packages were first uploaded, so any removed by then are missing."
+            if f.days[0] < f.counted_from else "",
+            " A repo that publishes some links to them from its page.",
         ),
         True,
     )
@@ -310,7 +313,7 @@ def versions_note(ov: Overview, estimate: Bool) -> String:
         var filled = unknown + none - est_left
         if filled > 0:
             h.write(
-                " <a href='/?estimate=1'>Add the estimate by date</a> to fill in ",
+                " <a href='/?estimate=1#versions'>Add the estimate by date</a> to fill in ",
                 "all of them" if est_left == 0 else String(_n(Int64(filled)), " of them"), ".",
             )
     h += "</p>"
@@ -593,31 +596,6 @@ def overview(req: Request, c: Cache) raises -> Response:
             _input_kpi(c),
             "</div>",
         )
-        # Repos per Mojo version family.
-        h.write(
-            "<h2>Repos by Mojo version",
-            _help(
-                "h-versions", "Repos by Mojo version",
-                "The version a repo states: its latest lock file or manifest, else its CI, Docker or"
-                " README files. <em>no-manifest</em> is a repo with nothing there to read (mostly"
-                " early projects from before magic and pixi); <em>unknown</em> has a manifest that"
-                " names no Mojo version, or its history isn't read yet. The note under the charts"
-                " (<em>*</em>) counts each. Click a slice for its repos.",
-            ),
-            "</h2><p class=sub>Counting <strong>", "detected and estimated versions" if estimate else "detected versions only",
-            "</strong>. <a href='", html_escape(home_url(not estimate, rng)), "'>",
-            "Show detected only" if estimate else "Add an estimate by date for repos with no version",
-            "</a>",
-            _help(
-                "h-estimate", "the estimate by date",
-                "The estimate is the Mojo release current at the repo's last Mojo commit: a guess,"
-                " not a detection. It fills in only repos with no detected version.",
-            ),
-            "</p>",
-            "<div class=cols>", _family_donut(c, False, estimate), _family_donut(c, True, estimate), "</div>",
-            versions_note(ov, estimate),
-            _categories_card(c),
-        )
         # Growth.
         if len(ov.months) >= 2:
             # The months `rng` shows: the last 3 or 12, or all.
@@ -651,6 +629,7 @@ def overview(req: Request, c: Cache) raises -> Response:
                     " the census found the repos. Pick the last 3 or 12 months, or all of them.",
                 ),
                 "</h2>", _range_picker(estimate, rng), "<div class=cols>",
+                _forge_card(c.forge, rng),
                 _curve_card(
                     "Lines of Mojo", m, lines_names, lines_series, single_color, False,
                     "Lines of Mojo at the end of each month, summed over every repo.", True,
@@ -698,7 +677,6 @@ def overview(req: Request, c: Cache) raises -> Response:
                         " bazel, or python (Mojo from PyPI with uv, poetry, pdm or pip).",
                     ),
                 ),
-                _forge_card(c.forge, rng),
                 "</div>",
             )
         # Rising and the most active repos, side by side.
@@ -823,6 +801,31 @@ def overview(req: Request, c: Cache) raises -> Response:
                     "</td><td class=num>", _n(d.stars), "</td><td class=num>", _n(d.forks), "</td></tr>",
                 )
             h.write("</tbody></table></div></div></div>")
+        # Repos per Mojo version family.
+        h.write(
+            "<h2 id=versions>Repos by Mojo version",
+            _help(
+                "h-versions", "Repos by Mojo version",
+                "The version a repo states: its latest lock file or manifest, else its CI, Docker or"
+                " README files. <em>no-manifest</em> is a repo with nothing there to read (mostly"
+                " early projects from before magic and pixi); <em>unknown</em> has a manifest that"
+                " names no Mojo version, or its history isn't read yet. The note under the charts"
+                " (<em>*</em>) counts each. Click a slice for its repos.",
+            ),
+            "</h2><p class=sub>Counting <strong>", "detected and estimated versions" if estimate else "detected versions only",
+            "</strong>. <a href='", html_escape(home_url(not estimate, rng, "#versions")), "'>",
+            "Show detected only" if estimate else "Add an estimate by date for repos with no version",
+            "</a>",
+            _help(
+                "h-estimate", "the estimate by date",
+                "The estimate is the Mojo release current at the repo's last Mojo commit: a guess,"
+                " not a detection. It fills in only repos with no detected version.",
+            ),
+            "</p>",
+            "<div class=cols>", _family_donut(c, False, estimate), _family_donut(c, True, estimate), "</div>",
+            versions_note(ov, estimate),
+            _categories_card(c),
+        )
         # As of.
         h.write(
             "<p class=asof>Data as of ", _as_of(c.sources.as_of_ms), ". Refreshed every ",

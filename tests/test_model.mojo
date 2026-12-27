@@ -30,7 +30,7 @@ from lake import (
     REPO_STATS_SCHEMA,
     REPO_VERSIONS_SCHEMA,
 )
-from model import Sources, Stored, count_days, libraries, stored_of, stored_total
+from model import Sources, Stored, count_days, libraries, read_sources, stored_of, stored_total
 from overview import Builder, top_gains
 
 # The tables here are written with iceberg's builders, as the pipelines
@@ -250,6 +250,38 @@ def test_libraries_with_head_versions() raises:
     assert_equal(ov.est_bucket_repos[0], 3)
     assert_equal(len(ov.est_buckets), 3)
     _ = run(String("rm -rf '", dir, "'"))
+
+
+def test_sources_change_with_what_mojo_versions_writes() raises:
+    """A run of mojo_versions alone writes only mojo.repo_deps and
+    mojo.repo_versions: each has to make the console build again."""
+    var dir = String(getenv("TMPDIR", "/tmp"), "/census-test-model-", perf_counter_ns())
+    var cat = FilesystemCatalog.local(dir)
+    var deps_t = cat.create_table("mojo", "repo_deps", Schema.parse(REPO_DEPS_SCHEMA))
+    var vs = Schema.parse(REPO_VERSIONS_SCHEMA)
+    var versions_t = cat.create_table("mojo", "repo_versions", vs)
+    _ = setenv("MORCA_WAREHOUSE", dir)
+    var before = read_sources()
+    assert_true(read_sources().same_as(before))
+    var at = _us("2026-11-05")
+    var drows: List[RepoDep] = [
+        RepoDep("o/a", at, Dep("depends", "git", "b", "o/b", "dependencies", "pixi.toml")),
+    ]
+    _ = deps_t.append([repo_deps_batch(drows)])
+    var with_deps = read_sources()
+    assert_true(not with_deps.same_as(before), "mojo.repo_deps changed")
+    var v = List[ColumnBuilder]()
+    for i in range(10):
+        v.append(ColumnBuilder.of(vs, i + 1))
+    v[0].add(Datum.string_("o/a"))
+    v[1].add(ts(at))
+    for i in range(2, 7):
+        v[i].add(Datum.none())
+    v[7].add(Datum.string_("date"))
+    v[8].add(Datum.none())
+    v[9].add(Datum.none())
+    _ = versions_t.append([batch_of(v)])
+    assert_true(not read_sources().same_as(with_deps), "mojo.repo_versions changed")
 
 
 def _commit(mut c: List[ColumnBuilder], repo: String, day: String, seq: Int, lines: Int) raises:

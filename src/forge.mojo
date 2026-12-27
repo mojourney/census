@@ -175,31 +175,55 @@ struct Forge(Copyable, Movable):
     """The channel as the console shows it."""
 
     var days: List[Int64]
-    """The days read, oldest first."""
+    """The days, oldest first: from the first upload to the day before
+    `counted_from`, then the days read."""
     var counts: List[Int64]
     """How many packages the channel had on each."""
+    var counted_from: Int64
+    """The first day read. The counts before it are from when the packages
+    of that day were first uploaded, so one removed by then isn't in them."""
     var latest: List[ForgePackage]
     """The packages of the newest day, by name."""
 
     def __init__(out self):
         self.days = List[Int64]()
         self.counts = List[Int64]()
+        self.counted_from = 0
         self.latest = List[ForgePackage]()
 
 
 def summarize_forge(rows: List[ForgePackage]) raises -> Forge:
     """The packages per day and the newest day's, from the rows of
-    `mojo.forge_packages` in any order."""
+    `mojo.forge_packages` in any order. The days before the first one read
+    count its packages by when their oldest file was added."""
     var out = Forge()
     var per = Dict[Int64, Int64]()
     var last = Int64(0)
     for ref r in rows:
         per[r.as_of] = per.get(r.as_of, 0) + 1
         last = max(last, r.as_of)
+    if len(per) == 0:
+        return out^
+    var read = List[Int64]()
     for d in per.keys():
+        read.append(d)
+    sort(read)
+    out.counted_from = read[0]
+    var uploads = Dict[Int64, Int64]()
+    var day = out.counted_from
+    for ref r in rows:
+        if r.as_of == out.counted_from and r.first_published > 0:
+            var d = r.first_published // 86_400_000_000
+            uploads[d] = uploads.get(d, 0) + 1
+            day = min(day, d)
+    var total = Int64(0)
+    while day < out.counted_from:
+        total += uploads.get(day, 0)
+        out.days.append(day)
+        out.counts.append(total)
+        day += 1
+    for d in read:
         out.days.append(d)
-    sort(out.days)
-    for d in out.days:
         out.counts.append(per[d])
     for ref r in rows:
         if r.as_of == last:

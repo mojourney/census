@@ -761,12 +761,16 @@ def test_growth_range() raises:
     var r = _router_of(c^)
     # By default, the last 12 months: 2024-09 and on.
     var home = _body(_get(r, "/"))
-    assert_true("<h2 id=growth>Growth" in home)
+    # Growth comes first, then the rankings, then the versions.
+    var growth = home.find("<h2 id=growth>Growth").or_else(-1)
+    var rising = home.find("<h2>Rising").or_else(-1)
+    var versions = home.find("<h2 id=versions>Repos by Mojo version").or_else(-1)
+    assert_true(growth > 0 and rising > growth and versions > rising)
     assert_true("href='/?range=3m#growth'>Last 3 months</a>" in home)
     assert_true("href='/#growth' aria-current=true>Last 12 months</a>" in home)
     assert_true("2024-09 to 2025-08" in home and not "2024-08" in home)
     # The estimate toggle keeps the range.
-    assert_true("href='/?estimate=1&amp;range=all'>Add an estimate" in _body(_get(r, "/?range=all")))
+    assert_true("href='/?estimate=1&amp;range=all#versions'>Add an estimate" in _body(_get(r, "/?range=all")))
     var all = _body(_get(r, "/?range=all"))
     assert_true("2024-01 to 2025-08" in all and "aria-current=true>All</a>" in all)
     var three = _body(_get(r, "/?range=3m"))
@@ -815,6 +819,8 @@ def test_forge_packages() raises:
     var home = _body(_get(r, "/"))
     assert_true("Packages on mojo-forge, 12-27 to 12-28" in home)
     assert_true("</i>Packages <b>2</b>" in home)
+    assert_true(home.find("<h3>Packages on mojo-forge").value() < home.find("<h3>Lines of Mojo").value())
+    assert_false("first uploaded" in home)
     # Before mojo_forge has run there is neither.
     var before = _cache()
     before.ov.repos = len(before.libs)
