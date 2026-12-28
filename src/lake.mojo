@@ -44,6 +44,7 @@ comptime DIGEST_MODULAR = "digest.modular"
 comptime DIGEST_DRAFTS = "digest.drafts"
 comptime DIGEST_ECOSYSTEM = "digest.ecosystem"
 comptime DIGEST_ISSUES = "digest.issues"
+comptime DIGEST_SECTIONS = "digest.sections"
 comptime DIGEST_BROADCASTS = "digest.broadcasts"
 comptime DIGEST_SPOTLIGHTS = "digest.spotlights"
 comptime DIGEST_BLOG_FEEDS = "digest.blog_feeds"
@@ -729,12 +730,34 @@ ecosystem section, as Markdown (what an editor reads) and as the HTML the
 console serves at /weekly and in /weekly/feed.xml; weekly_digest's
 kit_broadcast step makes the week's newest one a draft broadcast in Kit
 (`digest.broadcasts`). A week assembled again keeps its earlier rows; the newest
-`created_at` is the current one. `issue_id` is the draft's id; `summary`
-is the intro, the feed item's description."""
+`created_at` is the current one. weekly_publish appends one too, for a text
+edited after the week's issue was out. `issue_id` is the draft's id (or the
+week and the time, from weekly_publish); `summary` is the first paragraph,
+the feed item's description."""
 
 
 def digest_issues_schema() raises -> Schema:
     return Schema.parse(DIGEST_ISSUES_SCHEMA)
+
+
+comptime DIGEST_SECTIONS_SCHEMA = (
+    '{"schema-id":0,"type":"struct","fields":['
+    '{"id":1,"name":"week","required":true,"type":"string"},'
+    '{"id":2,"name":"created_at","required":true,"type":"timestamptz"},'
+    '{"id":3,"name":"source","required":true,"type":"string"},'
+    '{"id":4,"name":"name","required":true,"type":"string"},'
+    '{"id":5,"name":"markdown","required":true,"type":"string"}]}'
+)
+"""One row per generated section of a week of This Week in Mojo and run
+(`sections`): `name` is its placeholder in the editor's text, `markdown`
+the section, empty when it had nothing to say. `source` is `issue`
+(weekly_digest, for the issue it published; weekly_publish uses the newest)
+or `preview` (weekly_preview, nightly, for the week under way). A run's
+rows share their `created_at`; nothing is removed."""
+
+
+def digest_sections_schema() raises -> Schema:
+    return Schema.parse(DIGEST_SECTIONS_SCHEMA)
 
 
 comptime DIGEST_BROADCASTS_SCHEMA = (
@@ -746,11 +769,14 @@ comptime DIGEST_BROADCASTS_SCHEMA = (
     '{"id":5,"name":"subject","required":true,"type":"string"},'
     '{"id":6,"name":"how","required":true,"type":"string"}]}'
 )
-"""One row per week that has a draft broadcast in Kit, appended by
-weekly_digest's kit_broadcast step, which makes none for a week that has
-a row: at most one broadcast per week. `issue_id` is the issue it was made
-from (`digest.issues`), `broadcast_id` Kit's id, and `how` is `created`,
-or `found` when Kit already had a broadcast with the issue's subject."""
+"""The draft broadcasts in Kit: a row when a week's is made and one each
+time weekly_publish looks at it, the newest `created_at` telling how it
+stands. weekly_digest's kit_broadcast step makes none for a week that has a
+row: at most one broadcast per week. `issue_id` is the issue its content is
+from (`digest.issues`), `broadcast_id` Kit's id. `how` is `created`, `found`
+(Kit already had a broadcast with the issue's subject), `updated` (it now
+has a newer issue), or why it was left as it was: `kept: edited in Kit`,
+`kept: scheduled or sent`, `kept: not in Kit`."""
 
 
 def digest_broadcasts_schema() raises -> Schema:

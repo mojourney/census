@@ -309,6 +309,13 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   published in the week (`digest.blog_posts`, below). Scheduled for Mondays at 04:30 Pacific ("This Week in
   Mojo" below). `tests/test_weekdigest.mojo`, `tests/test_draft.mojo` and
   `tests/test_issue.mojo` test it without git or the network.
+- **`pipelines/weekly_preview.mojo`**: daily at 07:30 UTC, the sections of
+  the week under way as they stand, for the editor's preview, into
+  `digest.sections` (`src/sections.mojo`). It publishes nothing.
+- **`pipelines/weekly_publish.mojo`**: weekly partitions, by hand ("Publish
+  again" in the editor): the week's text as edited since, around the sections
+  its issue went out with, as a newer row of `digest.issues`; the week's draft
+  in Kit gets it too, unless it was edited there, scheduled or sent.
 - **`pipelines/blog_feeds.mojo`**: daily partitions from 2026-12-21, at
   04:00 Pacific (half an hour before weekly_digest on Mondays). It reads
   the RSS 2.0 or Atom feed of each blog the editor follows (`src/blog_list.mojo`,
@@ -449,7 +456,8 @@ most: the step makes none for a week that has a row in `digest.broadcasts`
 or a broadcast in Kit with the issue's subject (which it then records), and
 none for weeks older than the last one, so a backfill makes none. An edit
 made in Kit doesn't come back to the site, and a week run again adds a newer
-issue to the site but leaves Kit's draft as it was. To redo a week's draft,
+issue to the site but leaves Kit's draft as it was ("Publish again" in the
+editor updates it, below). To redo a week's draft,
 delete it in Kit and the week's row in `digest.broadcasts`, then run the
 week again.
 
@@ -461,7 +469,13 @@ the week to work on: Markdown around placeholders, each a line of its own
 where its placeholder is and publishes every other line as written, on the
 site and in Kit's draft. Move a placeholder to move its section, delete it to
 leave the section out; a week without a text gets them all in that order.
-What is saved after the run counts only if the week is run again. A text is a
+Each night weekly_preview makes the sections of the week so far, and the
+page's preview shows the text around them. "Make it mine" puts a section in
+the text in place of its line, to edit; from then on it is the editor's, and
+no run changes it. After Monday's run, "Save and publish again" starts
+weekly_publish, which puts the edited text on the site, around the sections
+as they were published, and in Kit's draft. A draft edited in Kit, scheduled
+or sent is left as it is, and the page says so. A text is a
 JSON file beside the spotlight queue (`s3://<bucket>/editor/issues/<week>.json`,
 `src/issue_text.mojo`).
 

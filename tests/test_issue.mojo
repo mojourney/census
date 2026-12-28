@@ -148,6 +148,10 @@ def test_week_gains_needs_the_whole_week() raises:
     # No count from before the week.
     assert_false(Bool(week_gains([StarCount("a/b", mon + 1, 1), StarCount("a/b", mon + 7, 9)], none, mon)))
     # Sunday's will do when the next Monday's isn't there.
+    # Unless the week is under way.
+    assert_equal(
+        week_gains([StarCount("a/b", mon, 1), StarCount("a/b", mon + 2, 9)], none, mon, True).value()["a/b"], 8
+    )
     assert_equal(week_gains([StarCount("a/b", mon, 1), StarCount("a/b", mon + 6, 9)], none, mon).value()["a/b"], 8)
 
 

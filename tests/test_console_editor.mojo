@@ -21,7 +21,12 @@ from model import Library
 from querymodel import QueryModel
 from blog_list import load_feeds, load_hidden
 from console_editor import week_to_edit
+from iceberg.catalog.filesystem import FilesystemCatalog
+from iceberg.schema import Schema
 from issue_text import load_text, week_start
+from lake import DIGEST_SECTIONS_SCHEMA, digest_sections_schema
+from morca.tables import BatchBuilder
+from sections import ISSUE, PREVIEW, Sections, add_sections, read_sections
 from morca import Week
 from weekly_issues import WeeklyIssue
 from spotlight_queue import load, load_all, queue_root
@@ -317,6 +322,66 @@ def test_issue_text() raises:
     resp = r.serve(_req("POST", "/editor/weekly/2026-W53", "action=reset", ck, ORIGIN))
     assert_equal(resp.headers.get("Location"), "/editor/weekly/2026-W53?msg=reset")
     assert_false(load_text(queue_root(), "2026-W53"))
+
+
+def _sections(week: String, at: Int64, source: String, mojo: String) raises:
+    """Adds a run's sections: Mojo's, a Forge one and an empty Blogs."""
+    var cat = FilesystemCatalog.local(String(_dir(), "/warehouse"))
+    if not exists(String(_dir(), "/warehouse/digest/sections")):
+        _ = cat.create_table("digest", "sections", Schema.parse(DIGEST_SECTIONS_SCHEMA))
+    var t = cat.load_table("digest", "sections")
+    var s = Dict[String, String]()
+    s["mojo"] = mojo
+    s["forge"] = "### Forge\n\nTwo packages.\n"
+    s["blogs"] = ""
+    var b = BatchBuilder(digest_sections_schema())
+    add_sections(b, week, Sections(at * 1_000_000, source, s^))
+    _ = t.append([b^.build()])
+
+
+def test_sections_and_publish() raises:
+    """The preview with the night's sections, one taken into the text, and
+    a published issue published again."""
+    var r = _router()
+    var ck = _login(r)
+    comptime W = "/editor/weekly/2027-W02"
+    _sections("2027-W02", 1_800_000_000, PREVIEW, "## Mojo\n\n- Old *night*.\n")
+    _sections("2027-W02", 1_800_086_400, PREVIEW, "## Mojo\n\n- New *night*.\n")
+    _sections("2027-W03", 1_800_172_800, PREVIEW, "## Mojo\n\n- Another week.\n")
+    var page = _body(r.serve(_req("GET", W, cookie=ck)))
+    assert_true("<li>New <em>night</em>.</li>" in page, page)
+    assert_false("Old <em>night" in page or "Another week" in page)
+    assert_true("<button type=submit form=issue name=mine value=mojo>Make it mine</button>" in page, page)
+    assert_true("Nothing so far" in page)  # Blogs
+    assert_true("[ the library spotlight, from the queue if it has one ]" in page)
+    assert_false("publish again" in page)
+    # Taken with what was typed and not saved: `Hi.\r\n\r\n{{mojo}}\r\n\r\n{{forge}}`
+    comptime TEXT = "text=Hi.%0D%0A%0D%0A%7B%7Bmojo%7D%7D%0D%0A%0D%0A%7B%7Bforge%7D%7D"
+    var resp = r.serve(_req("POST", W, String(TEXT, "&mine=mojo"), ck, ORIGIN))
+    assert_equal(resp.headers.get("Location"), String(W, "?msg=mine"))
+    assert_equal(
+        load_text(queue_root(), "2027-W02").value().text, "Hi.\n\n## Mojo\n\n- New *night*.\n\n{{forge}}\n"
+    )
+    page = _body(r.serve(_req("GET", W, cookie=ck)))
+    assert_false("value=mojo>Make it mine" in page)
+    assert_true("value=forge>Make it mine" in page)
+    # The issue's own sections count, also when a preview is newer.
+    _sections("2027-W02", 1_800_090_000, ISSUE, "## Mojo\n\n- Published.\n")
+    _sections("2027-W02", 1_800_172_800, PREVIEW, "## Mojo\n\n- Too late.\n")
+    var got = read_sections("2027-W02").value().copy()
+    assert_equal(got.source, ISSUE)
+    assert_equal(got.by_name["mojo"], "## Mojo\n\n- Published.\n")
+    assert_equal(len(got.by_name), 3)
+    page = _body(r.serve(_req("GET", W, cookie=ck)))
+    assert_true("Save and publish again" in page, page)
+    # Published again as the editor; the text is saved either way.
+    resp = r.serve(_req("POST", W, "action=publish&text=First.", ck, ORIGIN))
+    assert_equal(resp.headers.get("Location"), String(W, "?msg=queued"))
+    assert_equal(load_text(queue_root(), "2027-W02").value().text, "First.\n")
+    resp = r.serve(_req("POST", W, "action=publish&text=Second.", ck, ORIGIN))
+    assert_equal(resp.status, 200)
+    assert_true("Saved, but not published again: 2027-W02 is in run 7, which is queued or running." in _body(resp))
+    assert_equal(load_text(queue_root(), "2027-W02").value().text, "Second.\n")
 
 
 def test_week_to_edit() raises:
