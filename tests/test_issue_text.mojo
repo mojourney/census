@@ -86,7 +86,11 @@ def test_problems() raises:
 def test_summary() raises:
     assert_equal(
         summary_of("# T\n\n- a\n\nSee [the **docs**](https://a.b/c), and\n`x`.\n\nMore.", "f"),
-        "See the docs, and `x`.",
+        "See the docs, and x.",
+    )
+    assert_equal(
+        summary_of("*Mojo* 1.4 & [`Span`](https://a.b/c): `a*b*c`, 2 * 3, **a *new* one**, `open.", "f"),
+        "Mojo 1.4 & Span: a*b*c, 2 * 3, a new one, `open.",
     )
     assert_equal(summary_of("## Only\n\n- bullets\n", "f"), "f")
 

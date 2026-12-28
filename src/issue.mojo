@@ -122,6 +122,24 @@ def inline_html(s: String) -> String:
     """One line of the issue's Markdown as HTML: `` `code` ``, `**bold**`,
     `*italics*` and `[text](url)`, the rest escaped. An unclosed `` ` ``,
     `*` or `[` is text."""
+    return _inline[True](s)
+
+
+def inline_text(s: String) -> String:
+    """What a reader sees of `inline_html(s)`: the words, without the marks
+    or the links' URLs, and not escaped."""
+    return _inline[False](s)
+
+
+def _plain[html: Bool](s: String) -> String:
+    return html_text(s) if html else s
+
+
+def _tagged[html: Bool](tag: String, body: String) -> String:
+    return String("<", tag, ">", body, "</", tag, ">") if html else body
+
+
+def _inline[html: Bool](s: String) -> String:
     var out = String()
     var b = s.as_bytes()
     var n = len(b)
@@ -132,8 +150,8 @@ def inline_html(s: String) -> String:
         if c == UInt8(ord("`")):
             var close = _find_int(s, "`", i + 1)
             if close > i:
-                out += html_text(String(s[byte=plain:i]))
-                out += String("<code>", html_text(String(s[byte=i + 1 : close])), "</code>")
+                out += _plain[html](String(s[byte=plain:i]))
+                out += _tagged[html]("code", _plain[html](String(s[byte=i + 1 : close])))
                 i = close + 1
                 plain = i
                 continue
@@ -142,8 +160,8 @@ def inline_html(s: String) -> String:
             var close = _emphasis_end(b, i, stars)
             if close > 0:
                 var tag = "strong" if stars == 2 else "em"
-                out += html_text(String(s[byte=plain:i]))
-                out += String("<", tag, ">", inline_html(String(s[byte = i + stars : close])), "</", tag, ">")
+                out += _plain[html](String(s[byte=plain:i]))
+                out += _tagged[html](tag, _inline[html](String(s[byte = i + stars : close])))
                 i = close + stars
                 plain = i
                 continue
@@ -154,15 +172,18 @@ def inline_html(s: String) -> String:
             if mid > i:
                 var close = _find_int(s, ")", mid + 2)
                 if close > mid:
-                    out += html_text(String(s[byte=plain:i]))
+                    out += _plain[html](String(s[byte=plain:i]))
                     var label = String(s[byte=i + 1 : mid])
                     var url = String(s[byte=mid + 2 : close])
-                    out += String("<a href=\"", html_text(url), "\">", inline_html(label), "</a>")
+                    if html:
+                        out += String("<a href=\"", html_text(url), "\">", _inline[html](label), "</a>")
+                    else:
+                        out += _inline[html](label)
                     i = close + 1
                     plain = i
                     continue
         i += 1
-    out += html_text(String(s[byte=plain:n]))
+    out += _plain[html](String(s[byte=plain:n]))
     return out^
 
 
