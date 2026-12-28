@@ -77,7 +77,7 @@ memory-region-mojo = { git = "https://github.com/magmalake/memory-region.mojo.gi
 arrow-mlake-mojo = { git = "https://github.com/magmalake/arrow-mlake.mojo.git", rev = "8f324f4d8d7bb400b0cbec7b9ca16aad1a1ee5d4" }
 objectstore-mojo = { git = "https://github.com/magmalake/objectstore.mojo.git", rev = "c7107cfd3a240de2dc1d4b37a9fd25dd4e58817c" }
 evloop-mojo = { git = "https://github.com/magmalake/evloop.mojo.git", rev = "b4fec442cde6a033345424d58206efe65f7776e5" }
-dista-mojo = { git = "https://github.com/morca-dev/dista", rev = "270d7e6ee5ab70deec09eaa5b17168a5f86d8d08" }
+dista-mojo = { git = "https://github.com/morca-dev/dista", rev = "33aed1f0b924b92ec9af1cf1c9005803c444e45f" }
 postgres-mojo = { git = "https://github.com/magmalake/postgres.mojo", rev = "9192ab6bdd7488f1880511785f0b94c54e3b6d89" }
 brotli-mojo = { git = "https://github.com/magmalake/brotli.mojo.git", rev = "355113d2a4dd1cb351c086b6de6826eb0c438cda" }
 thrift-mojo = { git = "https://github.com/magmalake/thrift.mojo.git", rev = "17d54dd01546e0cfd0f2e60ee163decfdaa3b5a4" }
@@ -91,8 +91,8 @@ sqlite = { git = "https://github.com/ehsanmok/sqlite", rev = "ce6c5d990506e03e43
 avro-mojo = { git = "https://github.com/magmalake/avro.mojo.git", rev = "c39702407cb50150447b6cdba1f747a3f099a452" }
 roaring-mojo = { git = "https://github.com/magmalake/roaring.mojo.git", rev = "f12b8a370a769d0698240e8d88809d92c14e06f4" }
 hashes-mojo = { git = "https://github.com/magmalake/hashes.mojo.git", rev = "979edcd0dcd487eaf0a768b36bc4b65fb18b67c1" }
-iceberg-mojo = { git = "https://github.com/magmalake/iceberg.mojo.git", rev = "5929d0b6b988e4768fbe4b62bca11124923181e0" }
-morca-mojo = { git = "https://github.com/morca-dev/morca.git", rev = "1037d5fbba19b28a3d87f701f8777d2217fda1ac" }
+iceberg-mojo = { git = "https://github.com/magmalake/iceberg.mojo.git", rev = "a929dce843f53722c9c7366391d767927400b822" }
+morca-mojo = { git = "https://github.com/morca-dev/morca.git", rev = "ded3f8c16cf4c9cd97d1f64be51092becaac5678" }
 # mojo_embed's sentence embeddings; brings max-core (its matmul kernels).
 encoder-mojo = { git = "https://github.com/magmalake/encoder.mojo.git", rev = "4c0888059412b4bfe464b3f595b22b954c836e6f" }
 postgresql = ">=18.4,<19"
