@@ -212,7 +212,7 @@ def _nav(href: String, label: String, current: Bool) -> String:
 comptime BRAND = "Mojourney"
 comptime SUBTITLE = "the Mojo ecosystem census"
 comptime SITE_URL = "https://mojourney.dev"
-comptime FEEDBACK = "https://github.com/morca-dev/census/issues"
+comptime FEEDBACK = "https://github.com/mojourney/census/issues"
 """Where the footer's Feedback link goes."""
 
 

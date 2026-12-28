@@ -46,7 +46,7 @@ gh pr create --label no-changelog   # the label, or the fragment check fails
 ```
 
 Merge it once CI is green, then tag its merge commit `vX.Y.Z` (annotated). The
-tag's CI pushes `ghcr.io/morca-dev/census:X.Y.Z` and makes the GitHub release.
+tag's CI pushes `ghcr.io/mojourney/census:X.Y.Z` and makes the GitHub release.
 
 ## 2. Bring beta up, at production's tag
 
@@ -153,7 +153,7 @@ sha, so:
 
 1. Merge the fix to `main`, then merge `main` into `dev` and push it. Check
    first that `dev` has nothing that isn't on `main`, as it would ship too.
-2. Wait for `dev`'s CI to pass and `ghcr.io/morca-dev/census:<sha>` to exist.
+2. Wait for `dev`'s CI to pass and `ghcr.io/mojourney/census:<sha>` to exist.
 3. Follow steps 2 to 5 above with `<sha>` in place of `X.Y.Z`.
 
 `deploy.sh` runs and shows upgrade steps only for a version, so a commit's are

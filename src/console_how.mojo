@@ -29,7 +29,7 @@ from console_pages import page_line
 comptime MORCA_DOCS = "https://morca.dev/docs"
 comptime MORCA_UI = "https://orca.mojourney.dev"
 comptime GH = "https://github.com/magmalake"
-comptime GH_CENSUS = "https://github.com/morca-dev/census"
+comptime GH_CENSUS = "https://github.com/mojourney/census"
 comptime GH_MORCA = "https://github.com/morca-dev/morca"
 
 comptime HOW_LEAD = (
@@ -319,7 +319,7 @@ comptime HOW_PIPELINES = (
     + "/debug' rel=noopener>debugging a failed run</a>; the census's own code"
     " is <a href='"
     + GH_CENSUS
-    + "' rel=noopener>morca-dev/census</a>, and the <a"
+    + "' rel=noopener>mojourney/census</a>, and the <a"
     " href='https://morca.dev/getting-started/' rel=noopener>getting-started"
     " guide</a> builds it from scratch.</p>"
     "<p>How the pipelines got faster, with the measurements, is on the <a"
