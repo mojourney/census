@@ -3,6 +3,11 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.48.2 - 2026-12-28
+
+- **The census moved to github.com/mojourney/census**: its images are now
+  `ghcr.io/mojourney/census`, so set `MORCA_IMAGE` to that before deploying. (#355)
+
 ## 1.48.1 - 2026-12-28
 
 - **The newsletter's MAX changelog links work again.** Modular moved the page to [max.modular.com/releases/nightly](https://max.modular.com/releases/nightly/); new issues link it there, and the site corrects the past ones.
