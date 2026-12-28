@@ -19,6 +19,7 @@ from morca.civil import days_from_civil
 from objectstore.fileio import FileIOResolver
 
 from command import make_dirs
+from issue import inline_text
 from jscan import Range, field, micros_to_iso, text
 from lake import json_quote
 
@@ -152,9 +153,9 @@ def left_out(body: String) -> List[String]:
 
 
 def summary_of(md: String, fallback: String) -> String:
-    """The issue's first paragraph on one line, without its links' URLs: what
-    the site's cards, the feed and the email's preview show. `fallback` when
-    the issue has none."""
+    """The issue's first paragraph on one line, as plain text (no `**`, `*`,
+    `` ` `` or links' URLs): what the site's cards, the feed and the email's
+    preview show. `fallback` when the issue has none."""
     var para = String()
     for l in md.split("\n"):
         var line = String(l.strip())
@@ -167,26 +168,7 @@ def summary_of(md: String, fallback: String) -> String:
         para += line
     if not para:
         return fallback
-    return _unlinked(para)
-
-
-def _unlinked(s: String) -> String:
-    """`s` with each `[text](url)` as `text`, and without `**`."""
-    var out = String()
-    var rest = s.replace("**", "")
-    while True:
-        var mid = rest.find("](").or_else(-1)
-        if mid < 0:
-            break
-        var open = String(rest[byte=:mid]).rfind("[").or_else(-1)
-        var close = String(rest[byte=mid:]).find(")").or_else(-1)
-        if open < 0 or close < 0:
-            break
-        out.write(rest[byte=:open], rest[byte = open + 1 : mid])
-        var tail = String(rest[byte = mid + close + 1 :])
-        rest = tail^
-    out += rest
-    return out^
+    return inline_text(para)
 
 
 # ── weeks ────────────────────────────────────────────────────────────────────
