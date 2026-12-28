@@ -109,6 +109,7 @@ a.kpi:hover{border-color:var(--border-strong);text-decoration:none}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
 .cols>div{min-width:0}.cols .tbl{overflow-x:auto}.cols .tbl th{position:static}
 .card h3{margin:0 0 4px;font-size:15px;font-weight:600}
+.card.to{position:relative}.card.to:hover{border-color:var(--border-strong)}.card.to h3>a{color:inherit}.card.to h3>a::after{content:"";position:absolute;inset:0;border-radius:var(--radius)}.card.to .hq{z-index:1}
 .card .donut{max-width:240px;margin:4px auto}
 .donut text{fill:var(--muted);font:11px var(--mono)}
 .donut text.big{fill:var(--text);font:700 30px ui-sans-serif,system-ui,sans-serif}

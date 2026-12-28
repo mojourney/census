@@ -826,7 +826,13 @@ def test_forge_packages() raises:
     var home = _body(_get(r, "/"))
     assert_true("Packages on mojo-forge, 12-27 to 12-28" in home)
     assert_true("</i>Packages <b>2</b>" in home)
-    assert_true(home.find("<h3>Packages on mojo-forge").value() < home.find("<h3>Lines of Mojo").value())
+    # The card links to the channel; the others link nowhere.
+    var card = String(
+        "<div class='card to'><h3><a href='https://prefix.dev/channels/mojo-forge' rel=noopener>"
+        "Packages on mojo-forge &#8599;</a>"
+    )
+    assert_equal(home.count("class='card to'"), 1)
+    assert_true(home.find(card).value() < home.find("<h3>Lines of Mojo").value())
     assert_false("first uploaded" in home)
     # Before mojo_forge has run there is neither.
     var before = _cache()

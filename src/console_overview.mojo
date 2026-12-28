@@ -129,6 +129,7 @@ def _forge_card(f: Forge, r: String) -> String:
             " A repo that publishes some links to them from its page.",
         ),
         True,
+        FORGE_URL,
     )
 
 
@@ -340,7 +341,10 @@ def _curve_card(
     percent: Bool,
     note: String,
     area: Bool = False,
+    href: String = String(),
 ) -> String:
+    """A line chart in a card, `note` behind its "?". With `href`, the title
+    links there and so does the rest of the card, but for the "?"."""
     var last = months[len(months) - 1]
     var aria = String("Line chart: ", title, ", ", months[0], " to ", last)
     var now_vals = List[String]()
@@ -350,8 +354,12 @@ def _curve_card(
     # The class lets the chart's text be sized for small screens.
     svg = svg.replace("<svg viewBox", "<svg class=lc viewBox", )
     var id = String("h-", title.lower().replace(" ", "-"))
+    var head = html_escape(title)
+    if href.byte_length() > 0:
+        head = String("<a href='", html_escape(href), "' rel=noopener>", head, " &#8599;</a>")
     return String(
-        "<div class=card><h3>", html_escape(title), _help(id, title, note), "</h3>", svg,
+        "<div class='card to'>" if href.byte_length() > 0 else "<div class=card>",
+        "<h3>", head, _help(id, title, note), "</h3>", svg,
         _legend(names, colors, now_vals), "</div>",
     )
 
