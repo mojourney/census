@@ -3,6 +3,14 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.48.0 - 2026-12-28
+
+- **Issue summaries without Markdown marks.** The home page card, the feed and the email preview no longer show the `*` and backticks of the first paragraph's italics and code.
+  (#350)
+
+- **The week's newsletter, ahead of time and after the fact.** The editor previews the week's real sections, made each night by the new weekly_preview (up to 11 cents a night), can take one over as their own text, and can publish an edited issue again, which updates the site and an untouched Kit draft (weekly_publish).
+  (#351)
+
 ## 1.47.1 - 2026-12-28
 
 - **Morca 0.54.1, dista 0.10.1 and iceberg 0.18.3**, which use [ehsanmok/sqlite](https://github.com/ehsanmok/sqlite) instead of our fork of it (#349).
