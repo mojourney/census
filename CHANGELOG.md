@@ -3,6 +3,11 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.49.0 - 2026-12-28
+
+- **The home page's mojo-forge card opens the channel**: click anywhere on it to
+  go to [mojo-forge on prefix.dev](https://prefix.dev/channels/mojo-forge). (#357)
+
 ## 1.48.2 - 2026-12-28
 
 - **The census moved to github.com/mojourney/census**: its images are now
