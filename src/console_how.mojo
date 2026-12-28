@@ -239,7 +239,13 @@ comptime HOW_PIPELINES = (
     "<a href='"
     + MORCA_UI
     + "/pipelines/weekly_digest' rel=noopener>weekly_digest</a> writes each"
-    " issue of <a href='/weekly'>This Week in Mojo</a> on Mondays.</li>"
+    " issue of <a href='/weekly'>This Week in Mojo</a> on Mondays; <a href='"
+    + MORCA_UI
+    + "/pipelines/weekly_preview' rel=noopener>weekly_preview</a> shows its editor the"
+    " week so far each night, and <a href='"
+    + MORCA_UI
+    + "/pipelines/weekly_publish' rel=noopener>weekly_publish</a> publishes an edited"
+    " issue again.</li>"
     "<li><a href='"
     + MORCA_UI
     + "/pipelines/activity_watch' rel=noopener>activity_watch</a> checks every morning"

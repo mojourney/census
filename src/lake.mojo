@@ -44,6 +44,9 @@ comptime DIGEST_MODULAR = "digest.modular"
 comptime DIGEST_DRAFTS = "digest.drafts"
 comptime DIGEST_ECOSYSTEM = "digest.ecosystem"
 comptime DIGEST_ISSUES = "digest.issues"
+comptime DIGEST_SECTIONS = "digest.sections"
+comptime DIGEST_EDITIONS = "digest.editions"
+comptime DIGEST_KIT_UPDATES = "digest.kit_updates"
 comptime DIGEST_BROADCASTS = "digest.broadcasts"
 comptime DIGEST_SPOTLIGHTS = "digest.spotlights"
 comptime DIGEST_BLOG_FEEDS = "digest.blog_feeds"
@@ -729,12 +732,37 @@ ecosystem section, as Markdown (what an editor reads) and as the HTML the
 console serves at /weekly and in /weekly/feed.xml; weekly_digest's
 kit_broadcast step makes the week's newest one a draft broadcast in Kit
 (`digest.broadcasts`). A week assembled again keeps its earlier rows; the newest
-`created_at` is the current one. `issue_id` is the draft's id; `summary`
-is the intro, the feed item's description."""
+`created_at` is the current one. `issue_id` is the draft's id; `summary` is the first paragraph,
+the feed item's description."""
 
 
 def digest_issues_schema() raises -> Schema:
+    """`digest.issues`', and `digest.editions`': the issues weekly_publish
+    makes from a text edited after the week's issue was out, `issue_id` the
+    week and the time. A week's current issue is the newest in the two. They
+    are apart because morca takes no two pipelines that read what the other
+    writes."""
     return Schema.parse(DIGEST_ISSUES_SCHEMA)
+
+
+comptime DIGEST_SECTIONS_SCHEMA = (
+    '{"schema-id":0,"type":"struct","fields":['
+    '{"id":1,"name":"week","required":true,"type":"string"},'
+    '{"id":2,"name":"created_at","required":true,"type":"timestamptz"},'
+    '{"id":3,"name":"source","required":true,"type":"string"},'
+    '{"id":4,"name":"name","required":true,"type":"string"},'
+    '{"id":5,"name":"markdown","required":true,"type":"string"}]}'
+)
+"""One row per generated section of a week of This Week in Mojo and run
+(`sections`): `name` is its placeholder in the editor's text, `markdown`
+the section, empty when it had nothing to say. `source` is `issue`
+(weekly_digest, for the issue it published; weekly_publish uses the newest)
+or `preview` (weekly_preview, nightly, for the week under way). A run's
+rows share their `created_at`; nothing is removed."""
+
+
+def digest_sections_schema() raises -> Schema:
+    return Schema.parse(DIGEST_SECTIONS_SCHEMA)
 
 
 comptime DIGEST_BROADCASTS_SCHEMA = (
@@ -754,6 +782,11 @@ or `found` when Kit already had a broadcast with the issue's subject."""
 
 
 def digest_broadcasts_schema() raises -> Schema:
+    """`digest.broadcasts`', and `digest.kit_updates`': a row each time
+    weekly_publish looks at a week's broadcast, `issue_id` the issue its
+    content is from (either table's) and `how` `updated` (it now has a newer
+    issue), or why it was left as it was: `kept: edited in Kit`,
+    `kept: scheduled or sent`, `kept: not in Kit`."""
     return Schema.parse(DIGEST_BROADCASTS_SCHEMA)
 
 

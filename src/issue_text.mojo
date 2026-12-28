@@ -119,6 +119,37 @@ def fill(body: String, sections: Dict[String, String]) -> String:
     return out^
 
 
+def make_mine(body: String, name: String, section: String) -> String:
+    """`body` with its first `{{name}}` line replaced by `section`, as `fill`
+    would put it there, and the other placeholders kept: the section is then
+    the editor's own words, which no run changes. `body` as it is when it
+    has no such line or the section is empty."""
+    if not section.strip():
+        return body
+    var out = String()
+    var done = False
+    var after = String()
+    for l in body.split("\n"):
+        var line = String(l)
+        var p = placeholder_of(line)
+        if p == name and not done:
+            done = True
+            var own = String(section.strip("\n"))
+            if name == "forge" and after != "ecosystem" and own.startswith("### "):
+                var up = String(own[byte=1:])
+                own = up^
+            if out and not out.endswith("\n\n"):
+                out += "\n"
+            out.write(own, "\n\n")
+            continue
+        if done and out.endswith("\n\n") and not line.strip():
+            continue
+        if line.strip():
+            after = p
+        out.write(line, "\n")
+    return String(out.strip("\n"), "\n")
+
+
 def problems(body: String) -> List[String]:
     """What in `body` won't come out as it looks: a placeholder that doesn't
     exist, is there twice, or shares its line with text."""

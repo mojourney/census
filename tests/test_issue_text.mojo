@@ -13,6 +13,7 @@ from issue_text import (
     fill,
     left_out,
     load_text,
+    make_mine,
     placeholder_of,
     problems,
     remove_text,
@@ -69,6 +70,32 @@ def test_fill_around_the_editors_words() raises:
     # A section's text isn't looked at for placeholders.
     s["mojo"] = "- a\n{{max}}"
     assert_equal(fill("{{mojo}}", s), "- a\n{{max}}\n")
+
+
+def test_make_mine() raises:
+    var text = "Hi.\n\n{{mojo}}\n\n{{ecosystem}}\n\n{{forge}}\n"
+    # In place of its line, the rest as it was.
+    assert_equal(
+        make_mine(text, "mojo", "## Mojo\n\n- a\n"),
+        "Hi.\n\n## Mojo\n\n- a\n\n{{ecosystem}}\n\n{{forge}}\n",
+    )
+    # Forge's heading as `fill` has it: a part of the census's right after it.
+    assert_equal(
+        make_mine(text, "forge", "### Forge\n\nx\n"),
+        "Hi.\n\n{{mojo}}\n\n{{ecosystem}}\n\n### Forge\n\nx\n",
+    )
+    assert_equal(make_mine("{{forge}}\ntail", "forge", "### Forge\n\nx"), "## Forge\n\nx\n\ntail\n")
+    # What it publishes is what the placeholder would have.
+    var s = Dict[String, String]()
+    s["mojo"] = "## Mojo\n\n- a\n"
+    s["ecosystem"] = "## Census\n\ny\n"
+    s["forge"] = "### Forge\n\nx\n"
+    for name in ["mojo", "ecosystem", "forge"]:
+        if name != "ecosystem":
+            assert_equal(fill(make_mine(text, name, s[name]), s), fill(text, s))
+    # Nothing to take, or nowhere to put it.
+    assert_equal(make_mine(text, "mojo", "\n"), text)
+    assert_equal(make_mine("Hi.\n", "mojo", "x"), "Hi.\n")
 
 
 def test_problems() raises:
