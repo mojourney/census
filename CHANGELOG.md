@@ -3,6 +3,10 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.47.1 - 2026-12-28
+
+- **Morca 0.54.1, dista 0.10.1 and iceberg 0.18.3**, which use [ehsanmok/sqlite](https://github.com/ehsanmok/sqlite) instead of our fork of it (#349).
+
 ## 1.47.0 - 2026-12-27
 
 - **A shorter top on the home page**: what the census is and its coverage moved into the "?" beside the title, so the Growth charts start higher. (#343)
