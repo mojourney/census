@@ -24,7 +24,7 @@ from model import Library, Point
 from querymodel import QueryModel
 from search import url_encode
 from swap import Swap
-from weekly_issues import WeeklyIssue
+from weekly_issues import WeeklyIssue, current_links
 from console_weekly import archive_body, issue_body
 from console_overview import home_url, range_start
 
@@ -832,6 +832,19 @@ def test_forge_packages() raises:
     var before = _cache()
     before.ov.repos = len(before.libs)
     assert_false("mojo-forge" in _body(_get(_router_of(before^), "/")))
+
+
+def test_moved_links() raises:
+    """A stored issue's link to the MAX changelog's old address is served
+    with the new one; other links stay."""
+    assert_equal(
+        current_links(
+            '<a href="https://max.modular.com/nightly-changelog/">changelog</a>'
+            ' <a href="https://mojolang.org/releases/nightly/">changelog</a>'
+        ),
+        '<a href="https://max.modular.com/releases/nightly/">changelog</a>'
+        ' <a href="https://mojolang.org/releases/nightly/">changelog</a>',
+    )
 
 
 def main() raises:

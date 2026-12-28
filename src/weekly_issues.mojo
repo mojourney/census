@@ -4,6 +4,17 @@ row of `digest.issues`, or of `digest.editions` once it was published again
 
 from cols import col, i64_at, str_at
 from lake import try_load
+from weekdigest import MAX_CHANGELOG_URL
+
+comptime OLD_MAX_CHANGELOG_URL = "https://max.modular.com/nightly-changelog/"
+"""Where the issues to 2026-W52 link the MAX nightly changelog; Modular has
+moved the page."""
+
+
+def current_links(html: String) -> String:
+    """A stored issue with the links that have moved since at their new
+    address: a published row isn't changed."""
+    return html.replace(OLD_MAX_CHANGELOG_URL, MAX_CHANGELOG_URL)
 
 
 @fieldwise_init
@@ -36,7 +47,7 @@ def read_issues() raises -> List[WeeklyIssue]:
                 var created = i64_at(b.column(c_at), r)
                 var row = WeeklyIssue(
                     week, created, str_at(b.column(c_title), r),
-                    str_at(b.column(c_summary), r), str_at(b.column(c_html), r),
+                    str_at(b.column(c_summary), r), current_links(str_at(b.column(c_html), r)),
                 )
                 if week in at:
                     if out[at[week]].created_at < created:
