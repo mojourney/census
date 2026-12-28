@@ -9,7 +9,7 @@ No model is asked and nothing is sent.
 `publish_issue` reads the week's text (`issue_text`; the usual sections in
 the usual order without one) and the sections weekly_digest recorded for
 its newest issue (`digest.sections`), and appends the issue to
-`digest.issues`. A week whose issue would be the same gets no new row. A
+`digest.editions`; the site shows the newest of that and `digest.issues`. A week whose issue would be the same gets no new row. A
 week weekly_digest hasn't published, or published before it recorded
 sections, is refused: run weekly_digest for it.
 
@@ -17,7 +17,7 @@ sections, is refused: run weekly_digest for it.
 with `KIT_API_KEY` (production only), reads it from Kit. While it is an
 unscheduled draft with the content last put in it, it gets the new issue's
 (`kit.update_body`); otherwise it is left alone. Either way a row in
-`digest.broadcasts` says how it stands, which the editor's page shows. A
+`digest.kit_updates` says how it stands, which the editor's page shows. A
 week without a broadcast gets none here.
 """
 
@@ -34,7 +34,9 @@ from issue_text import default_text, fill, load_text, problems, summary_of, week
 from kit import content_html, kit_error, parse_broadcast, update_body
 from lake import (
     DIGEST_BROADCASTS,
+    DIGEST_EDITIONS,
     DIGEST_ISSUES,
+    DIGEST_KIT_UPDATES,
     DIGEST_SECTIONS,
     digest_broadcasts_schema,
     digest_issues_schema,
@@ -57,33 +59,38 @@ struct Issue(Copyable, Movable):
     var model: String
 
 
+def _there(dataset: String) raises -> Bool:
+    return exists("digest", String(dataset[byte = 7:]))
+
+
 def _issue(mut ctx: Ctx, week: String, id: String = "") raises -> Optional[Issue]:
     """The week's newest issue, or the one with `id`."""
     var out: Optional[Issue] = None
-    if not exists("digest", "issues"):
-        return out^
-    var t = table(ctx, DIGEST_ISSUES)
-    if not t.metadata.has_current_snapshot:
-        return out^
-    for b in scan(ctx, t).to_batches():
-        var iw = col(b, "week")
-        var iid = col(b, "issue_id")
-        var iat = col(b, "created_at")
-        var ititle = col(b, "title")
-        var isum = col(b, "summary")
-        var imd = col(b, "markdown")
-        var ihtml = col(b, "html")
-        var imodel = col(b, "model")
-        for r in range(b.num_rows):
-            if str_at(b.column(iw), r) != week or (id and str_at(b.column(iid), r) != id):
-                continue
-            var at = i64_at(b.column(iat), r)
-            if out and out.value().at >= at:
-                continue
-            out = Issue(
-                str_at(b.column(iid), r), at, str_at(b.column(ititle), r), str_at(b.column(isum), r),
-                str_at(b.column(imd), r), str_at(b.column(ihtml), r), str_at(b.column(imodel), r),
-            )
+    for dataset in [DIGEST_ISSUES, DIGEST_EDITIONS]:
+        if not _there(dataset):
+            continue
+        var t = table(ctx, dataset)
+        if not t.metadata.has_current_snapshot:
+            continue
+        for b in scan(ctx, t).to_batches():
+            var iw = col(b, "week")
+            var iid = col(b, "issue_id")
+            var iat = col(b, "created_at")
+            var ititle = col(b, "title")
+            var isum = col(b, "summary")
+            var imd = col(b, "markdown")
+            var ihtml = col(b, "html")
+            var imodel = col(b, "model")
+            for r in range(b.num_rows):
+                if str_at(b.column(iw), r) != week or (id and str_at(b.column(iid), r) != id):
+                    continue
+                var at = i64_at(b.column(iat), r)
+                if out and out.value().at >= at:
+                    continue
+                out = Issue(
+                    str_at(b.column(iid), r), at, str_at(b.column(ititle), r), str_at(b.column(isum), r),
+                    str_at(b.column(imd), r), str_at(b.column(ihtml), r), str_at(b.column(imodel), r),
+                )
     return out^
 
 
@@ -116,7 +123,7 @@ def publish_issue(mut ctx: Ctx, week: Week) raises -> String:
         return name
     var at = now()
     var id = String(name, "-", at)
-    var t = ensure_table(ctx, DIGEST_ISSUES, digest_issues_schema())
+    var t = ensure_table(ctx, DIGEST_EDITIONS, digest_issues_schema())
     var b = BatchBuilder(digest_issues_schema())
     var c = b.roots.copy()
     b.add_str(c[0], name)
@@ -135,7 +142,7 @@ def publish_issue(mut ctx: Ctx, week: Week) raises -> String:
 def _record(
     mut ctx: Ctx, week: String, issue_id: String, id: Int64, subject: String, how: String
 ) raises:
-    var t = ensure_table(ctx, DIGEST_BROADCASTS, digest_broadcasts_schema())
+    var t = ensure_table(ctx, DIGEST_KIT_UPDATES, digest_broadcasts_schema())
     var b = BatchBuilder(digest_broadcasts_schema())
     var c = b.roots.copy()
     b.add_str(c[0], week)
@@ -157,26 +164,29 @@ def update_kit(mut ctx: Ctx, week: String) raises -> Int:
     var id = Int64(0)
     var held = String()
     var at = Int64(-1)
-    if exists("digest", "broadcasts"):
-        var t = table(ctx, DIGEST_BROADCASTS)
-        if t.metadata.has_current_snapshot:
-            for b in scan(ctx, t).to_batches():
-                var iw = col(b, "week")
-                var iid = col(b, "broadcast_id")
-                var iissue = col(b, "issue_id")
-                var iat = col(b, "created_at")
-                for r in range(b.num_rows):
-                    if str_at(b.column(iw), r) == week and i64_at(b.column(iat), r) > at:
-                        at = i64_at(b.column(iat), r)
-                        id = i64_at(b.column(iid), r)
-                        held = str_at(b.column(iissue), r)
+    for dataset in [DIGEST_BROADCASTS, DIGEST_KIT_UPDATES]:
+        if not _there(dataset):
+            continue
+        var t = table(ctx, dataset)
+        if not t.metadata.has_current_snapshot:
+            continue
+        for b in scan(ctx, t).to_batches():
+            var iw = col(b, "week")
+            var iid = col(b, "broadcast_id")
+            var iissue = col(b, "issue_id")
+            var iat = col(b, "created_at")
+            for r in range(b.num_rows):
+                if str_at(b.column(iw), r) == week and i64_at(b.column(iat), r) > at:
+                    at = i64_at(b.column(iat), r)
+                    id = i64_at(b.column(iid), r)
+                    held = str_at(b.column(iissue), r)
     if id == 0:
         ctx.log(String(week, ": no broadcast in Kit to update"))
         return 0
     var was = _issue(ctx, week, held)
     var new = _issue(ctx, week)
     if not was or not new:
-        raise Error(week, ": issue ", held, " of broadcast ", id, " isn't in digest.issues")
+        raise Error(week, ": issue ", held, " of broadcast ", id, " isn't in digest.issues or digest.editions")
     if new.value().id == held:
         ctx.log(String(week, ": broadcast ", id, " already has issue ", held))
         return 0
@@ -212,8 +222,8 @@ comptime PublishIssue = Step[
     publish_issue,
     Mapped,
     retries=1,
-    reads=[DIGEST_SECTIONS, DIGEST_ISSUES],
-    writes=[DIGEST_ISSUES],
+    reads=[DIGEST_SECTIONS, DIGEST_ISSUES, DIGEST_EDITIONS],
+    writes=[DIGEST_EDITIONS],
 ]
 # A retry is safe: an update sent twice is the same update, and one that
 # Kit took before the row was written is recognised by its content.
@@ -225,8 +235,8 @@ comptime UpdateKit = Step[
     Mapped,
     after=PublishIssue,
     retries=1,
-    reads=[DIGEST_ISSUES, DIGEST_BROADCASTS],
-    writes=[DIGEST_BROADCASTS],
+    reads=[DIGEST_ISSUES, DIGEST_EDITIONS, DIGEST_BROADCASTS, DIGEST_KIT_UPDATES],
+    writes=[DIGEST_KIT_UPDATES],
 ]
 comptime WeeklyPublish = Pipeline[
     "weekly_publish",

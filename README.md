@@ -314,8 +314,9 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   `digest.sections` (`src/sections.mojo`). It publishes nothing.
 - **`pipelines/weekly_publish.mojo`**: weekly partitions, by hand ("Publish
   again" in the editor): the week's text as edited since, around the sections
-  its issue went out with, as a newer row of `digest.issues`; the week's draft
-  in Kit gets it too, unless it was edited there, scheduled or sent.
+  its issue went out with, into `digest.editions`; the site shows a week's
+  newest issue of that and `digest.issues`, and the week's draft in Kit gets
+  it too (`digest.kit_updates`), unless it was edited there, scheduled or sent.
 - **`pipelines/blog_feeds.mojo`**: daily partitions from 2026-12-21, at
   04:00 Pacific (half an hour before weekly_digest on Mondays). It reads
   the RSS 2.0 or Atom feed of each blog the editor follows (`src/blog_list.mojo`,

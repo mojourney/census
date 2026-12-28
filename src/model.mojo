@@ -962,11 +962,12 @@ def read_sources() raises -> Sources:
         out.as_of_ms = max(out.as_of_ms, t.value().metadata.current_snapshot().timestamp_ms)
     # This Week in Mojo's issues: a new one rebuilds, but isn't the census's
     # data, so it leaves `as_of_ms` alone.
-    var issues = try_load("digest", "issues")
-    if issues and issues.value().metadata.has_current_snapshot:
-        out.ids.append(issues.value().metadata.current_snapshot_id)
-    else:
-        out.ids.append(-1)
+    for name in ["issues", "editions"]:
+        var t = try_load("digest", name)
+        if t and t.value().metadata.has_current_snapshot:
+            out.ids.append(t.value().metadata.current_snapshot_id)
+        else:
+            out.ids.append(-1)
     return out^
 
 

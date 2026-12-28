@@ -68,7 +68,7 @@ from lake import json_quote, try_load
 from model import gone_from_github
 from readme import readme
 from search import url_decode
-from sections import ISSUE, Sections, read_sections
+from sections import ISSUE, read_sections
 from spotlight import WeekData, clean_text, is_used, material, spotlight_markdown, words, write_spotlight
 from spotlight_queue import Queued, load, load_all, queue_root, remove, save, valid_repo
 from blog_list import load_feeds, load_hidden, save_feeds, save_hidden
@@ -708,21 +708,22 @@ def week_to_edit(c: Cache, at: Int64) raises -> Week:
 
 
 def kit_state(week: String) raises -> String:
-    """How the week's draft in Kit stands (`digest.broadcasts`), as a
-    sentence; "" for a week without one."""
-    var t = try_load("digest", "broadcasts")
-    if not t or not t.value().metadata.has_current_snapshot:
-        return String()
+    """How the week's draft in Kit stands (`digest.broadcasts`,
+    `digest.kit_updates`), as a sentence; "" for a week without one."""
     var at = Int64(-1)
     var how = String()
-    for b in t.value().scan().select(["week", "created_at", "how"]).to_batches():
-        var iw = col(b, "week")
-        var iat = col(b, "created_at")
-        var ihow = col(b, "how")
-        for r in range(b.num_rows):
-            if str_at(b.column(iw), r) == week and i64_at(b.column(iat), r) > at:
-                at = i64_at(b.column(iat), r)
-                how = str_at(b.column(ihow), r)
+    for name in ["broadcasts", "kit_updates"]:
+        var t = try_load("digest", name)
+        if not t or not t.value().metadata.has_current_snapshot:
+            continue
+        for b in t.value().scan().select(["week", "created_at", "how"]).to_batches():
+            var iw = col(b, "week")
+            var iat = col(b, "created_at")
+            var ihow = col(b, "how")
+            for r in range(b.num_rows):
+                if str_at(b.column(iw), r) == week and i64_at(b.column(iat), r) > at:
+                    at = i64_at(b.column(iat), r)
+                    how = str_at(b.column(ihow), r)
     if not how:
         return String()
     var day = _day(at // 1_000_000)
