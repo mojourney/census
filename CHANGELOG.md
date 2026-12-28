@@ -3,6 +3,11 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.48.1 - 2026-12-28
+
+- **The newsletter's MAX changelog links work again.** Modular moved the page to [max.modular.com/releases/nightly](https://max.modular.com/releases/nightly/); new issues link it there, and the site corrects the past ones.
+  (#353)
+
 ## 1.48.0 - 2026-12-28
 
 - **Issue summaries without Markdown marks.** The home page card, the feed and the email preview no longer show the `*` and backticks of the first paragraph's italics and code.
