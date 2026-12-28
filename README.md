@@ -368,7 +368,7 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
 What the magmalake libraries were missing while this was built is tracked as
 GitHub issues in each library's repository (morca, iceberg.mojo,
 dista.mojo, json_mlake, flare_mlake, deflate.mojo, threads.mojo, and mojoshelf);
-the census's own open work is in [this repository's issues](https://github.com/morca-dev/census/issues).
+the census's own open work is in [this repository's issues](https://github.com/mojourney/census/issues).
 
 ## Run it locally
 
@@ -690,10 +690,10 @@ pipelines, without fills or the bgent pool, so it never backfills from 2023.
 CI keeps the two files' pipelines the same.
 
 Its server exists only while a release is being tried. A release's image is
-built from its tag (`ghcr.io/morca-dev/census:X.Y.Z`), checked on the dev stack
+built from its tag (`ghcr.io/mojourney/census:X.Y.Z`), checked on the dev stack
 and then promoted to production: [docs/releasing.md](docs/releasing.md) has the
 steps, and how to ship a commit without a release. A push to `dev` builds
-`ghcr.io/morca-dev/census:<short sha>` and `:dev`; main builds no image. To try
+`ghcr.io/mojourney/census:<short sha>` and `:dev`; main builds no image. To try
 a morca commit, pin it on `dev` (`morca-mojo = { git = ..., rev = "<sha>" }` in
 `pixi.toml`, then `pixi lock`) and push.
 
@@ -735,7 +735,7 @@ see a file bind-mounted from under `~/.config`: the mount shows up as an empty
 directory.
 
 ```sh
-docker run --rm -i --entrypoint sh -v orca-worker-secrets:/s ghcr.io/morca-dev/census:<tag> \
+docker run --rm -i --entrypoint sh -v orca-worker-secrets:/s ghcr.io/mojourney/census:<tag> \
   -c 'cat > /s/token && chmod 600 /s/token' < worker-token
 ```
 
@@ -748,7 +748,7 @@ docker run -d --name orca-worker --restart always \
   -e MORCA_WAREHOUSE=s3://census-mlake-dev/warehouse -e MORCA_LOGS=s3://census-mlake-dev/logs \
   -e AWS_REGION=nbg1 -e AWS_ENDPOINT_URL_S3=https://nbg1.your-objectstorage.com \
   -e MOJO_HISTORY_WORKDIR=/work/clones -v census-work:/work \
-  ghcr.io/morca-dev/census:<tag> worker --pool bgent --max-runs 3 --remote https://orca.mojourney.dev --token-file /etc/orca/w/token
+  ghcr.io/mojourney/census:<tag> worker --pool bgent --max-runs 3 --remote https://orca.mojourney.dev --token-file /etc/orca/w/token
 ```
 
 `--max-runs 3` lets the three pipelines run at once; the worker admits runs

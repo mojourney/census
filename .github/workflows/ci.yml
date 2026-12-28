@@ -70,7 +70,7 @@ jobs:
       contents: read
       packages: write
     env:
-      GHCR_IMAGE: ghcr.io/morca-dev/census
+      GHCR_IMAGE: ghcr.io/mojourney/census
     steps:
       - uses: actions/checkout@v4
       # No layer cache (#117): with `type=gha,mode=max` each build wrote
@@ -164,7 +164,7 @@ jobs:
           done
           docker logs console
           exit 1
-      # What deploy/hetzner expects in morca: ghcr.io/morca-dev/census:<tag>,
+      # What deploy/hetzner expects in morca: ghcr.io/mojourney/census:<tag>,
       # pushed here as <tag>-<arch> from the image tested above, which
       # `manifest` joins under <tag>. On dev, lab and tags only; pull requests
       # build and test but never push. The tags (dev's, lab's and a tag's):
@@ -218,7 +218,7 @@ jobs:
       contents: read
       packages: write
     env:
-      GHCR_IMAGE: ghcr.io/morca-dev/census
+      GHCR_IMAGE: ghcr.io/mojourney/census
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -253,7 +253,7 @@ jobs:
           notes=$RUNNER_TEMP/notes.md
           awk -v head="## $version " 'index($0, head) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > "$notes"
           [ -s "$notes" ] || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
-          printf '\nImage: `ghcr.io/morca-dev/census:%s` (`:%s`).\n' "$version" "${GITHUB_SHA::7}" >> "$notes"
+          printf '\nImage: `ghcr.io/mojourney/census:%s` (`:%s`).\n' "$version" "${GITHUB_SHA::7}" >> "$notes"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --notes-file "$notes"
           else
