@@ -95,6 +95,7 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   so each run also adds GitHub's search for the `language:Mojo`
   repositories created that day (and, within a week of today, pushed
   since), whatever their name (`detect.search_candidates`). Forks are left out,
+  unless they publish a package on mojo-forge (`mojo.forge_packages`),
   and so is a repository it has under another name (renamed or
   transferred) when its row has GitHub's `repo_id`; one found before ids
   were recorded can be added again, and the console shows the two as one
