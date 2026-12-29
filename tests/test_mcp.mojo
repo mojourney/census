@@ -65,19 +65,19 @@ def _cache() raises -> Cache:
     c.similar["acme/tomlkit"] = [Neighbor("acme/http", 0.75)]
     c.version_rows.append(VersionMonth("2025-06", "25.1", 3))
     c.version_rows.append(VersionMonth("2025-07", "1.0", 2))
-    c.rising.append("acme/http")
-    c.rising_gain.append(5)
-    c.rising_forks.append(1)
-    c.rising_used_by.append(0)
-    c.rising_score.append(5)
-    c.rising_stars.append(40)
-    c.ov.repos = 2
-    c.ov.buckets = ["pre-1.0"]
-    c.ov.bucket_repos = [2]
-    c.ov.bucket_active = [2]
-    c.ov.families = ["25.x"]
-    c.ov.family_repos = [2]
-    c.ov.family_active = [2]
+    c.all.rising.append("acme/http")
+    c.all.rising_gain.append(5)
+    c.all.rising_forks.append(1)
+    c.all.rising_used_by.append(0)
+    c.all.rising_score.append(5)
+    c.all.rising_stars.append(40)
+    c.all.ov.repos = 2
+    c.all.ov.buckets = ["pre-1.0"]
+    c.all.ov.bucket_repos = [2]
+    c.all.ov.bucket_active = [2]
+    c.all.ov.families = ["25.x"]
+    c.all.ov.family_repos = [2]
+    c.all.ov.family_active = [2]
     return c^
 
 
@@ -110,7 +110,7 @@ def _with_incidental() raises -> Cache:
     c.history.append(Int64(l.commits))
     c.libs.append(l^)
     c.incidental = [False, False, True]
-    c.ov.incidental = 1
+    c.all.ov.incidental = 1
     return c^
 
 

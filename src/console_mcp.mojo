@@ -587,7 +587,7 @@ def list_repos(c: Cache, b: Span[UInt8, _], args: Range) raises -> ToolOut:
     match sort:
         case "rising":
             url = String(SITE_URL, "/")
-            for ref name in c.rising:
+            for ref name in c.all.rising:
                 var i = _index_of(c, name)
                 if i >= 0 and _passes(c, i, version, category, active):
                     idx.append(i)
@@ -747,7 +747,7 @@ def similar_repos(c: Cache, b: Span[UInt8, _], args: Range) raises -> ToolOut:
 
 def version_adoption(c: Cache, b: Span[UInt8, _], args: Range) raises -> ToolOut:
     var family = _str_arg(b, args, "family")
-    ref ov = c.ov
+    ref ov = c.all.ov
     if family.byte_length() > 0:
         if family not in ov.families and not _has_family(c, family):
             var fams = String()
@@ -807,7 +807,7 @@ def version_adoption(c: Cache, b: Span[UInt8, _], args: Range) raises -> ToolOut
 
 
 def overview_tool(c: Cache) -> ToolOut:
-    ref ov = c.ov
+    ref ov = c.all.ov
     var out = String(
         '{"as_of":', _as_of(c), ',"url":', js(String(SITE_URL, "/")), ',"repos":', ov.repos,
         ',"incidental_repos_left_out":', ov.incidental,
@@ -823,19 +823,19 @@ def overview_tool(c: Cache) -> ToolOut:
             ',"active_repos":', ov.bucket_active[k], "}",
         )
     out += '],"rising":['
-    for k in range(len(c.rising)):
+    for k in range(len(c.all.rising)):
         out.write(
-            "," if k > 0 else "", '{"repo":', js(c.rising[k]), ',"stars_30d":', c.rising_gain[k],
-            ',"forks_30d":', c.rising_forks[k], ',"used_by":', c.rising_used_by[k], ',"stars":', c.rising_stars[k], "}",
+            "," if k > 0 else "", '{"repo":', js(c.all.rising[k]), ',"stars_30d":', c.all.rising_gain[k],
+            ',"forks_30d":', c.all.rising_forks[k], ',"used_by":', c.all.rising_used_by[k], ',"stars":', c.all.rising_stars[k], "}",
         )
     out += '],"most_active":['
-    for k in range(len(c.active_repos)):
+    for k in range(len(c.all.active_repos)):
         out.write(
-            "," if k > 0 else "", '{"repo":', js(c.active_repos[k]), ',"commits_30d":', c.active_commits[k], "}"
+            "," if k > 0 else "", '{"repo":', js(c.all.active_repos[k]), ',"commits_30d":', c.all.active_commits[k], "}"
         )
     out += '],"most_depended_on":['
-    for k in range(len(c.depended)):
-        ref d = c.depended[k]
+    for k in range(len(c.all.depended)):
+        ref d = c.all.depended[k]
         out.write("," if k > 0 else "", '{"repo":', js(d.name), ',"used_by":', d.used_by, "}")
     out += "]}"
     return ToolOut(out^, 1)
