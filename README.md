@@ -337,7 +337,10 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   the name or description) and have fewer than 50 lines of Mojo, are
   left out of it and of the Overview's numbers unless `?incidental=1`:
   `src/incidental.mojo`), search by name, topic or
-  description (`/search`), the Mojo versions they moved to over time
+  description (`/search`); the header's switch, `?forge=1`, keeps those three
+  and their JSON to the repos that publish a package on mojo-forge
+  (`src/board.mojo` counts both sets), and adds its latest packages;
+  the Mojo versions they moved to over time
   (`/migrations`), and a page per repository (`/repos/<owner>/<name>`:
   current stars, forks and topics from the latest `mojo.repo_stats` row,
   stars per month from `mojo.activity`, releases and tags), each also as

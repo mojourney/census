@@ -45,9 +45,13 @@ def _q(s: String) -> String:
 
 
 def overview_json(req: Request, c: Cache) raises -> Response:
-    ref ov = c.ov
+    """The home page's numbers; with `?forge=1`, over the repos that publish
+    on mojo-forge."""
+    var forge = req.query_param("forge") == "1"
+    ref v = c.on_forge if forge else c.all
+    ref ov = v.ov
     var out = String(
-        '{"as_of":', _q(micros_to_iso(c.sources.as_of_ms * 1000)),
+        '{"scope":', _q("mojo-forge" if forge else "all"), ',"as_of":', _q(micros_to_iso(c.sources.as_of_ms * 1000)),
         ',"days_loaded":', c.sources.days, ',"first_day":', _q(c.sources.first_day),
         ',"last_day":', _q(c.sources.last_day), ',"repos":', ov.repos,
         ',"incidental_repos_left_out":', ov.incidental,
@@ -122,30 +126,30 @@ def overview_json(req: Request, c: Cache) raises -> Response:
             )
         out += "}"
     out += '],"rising":['
-    for i in range(len(c.rising)):
+    for i in range(len(v.rising)):
         if i > 0:
             out += ","
         out.write(
-            '{"repo":', _q(c.rising[i]), ',"stars_30d":', c.rising_gain[i],
-            ',"forks_30d":', c.rising_forks[i], ',"used_by":', c.rising_used_by[i],
-            ',"score":', c.rising_score[i], ',"stars":', c.rising_stars[i], "}",
+            '{"repo":', _q(v.rising[i]), ',"stars_30d":', v.rising_gain[i],
+            ',"forks_30d":', v.rising_forks[i], ',"used_by":', v.rising_used_by[i],
+            ',"score":', v.rising_score[i], ',"stars":', v.rising_stars[i], "}",
         )
     out += '],"most_starred":['
-    for i in range(len(c.starred)):
+    for i in range(len(v.starred)):
         if i > 0:
             out += ","
         out.write(
-            '{"repo":', _q(c.starred[i]), ',"stars":', c.starred_stars[i], ',"stars_30d":', c.starred_gain[i],
-            ',"forks":', c.starred_forks[i], ',"used_by":', c.starred_used_by[i], "}",
+            '{"repo":', _q(v.starred[i]), ',"stars":', v.starred_stars[i], ',"stars_30d":', v.starred_gain[i],
+            ',"forks":', v.starred_forks[i], ',"used_by":', v.starred_used_by[i], "}",
         )
     out.write(
         '],"rising_weights":{"forks":', RISING_FORK_WEIGHT, ',"used_by":', RISING_USED_BY_WEIGHT,
         '},"most_depended_on":[',
     )
-    for k in range(len(c.depended)):
+    for k in range(len(v.depended)):
         if k > 0:
             out += ","
-        ref d = c.depended[k]
+        ref d = v.depended[k]
         out.write(
             '{"repo":', _q(d.name), ',"used_by":', d.used_by, ',"stars":', d.stars,
             ',"forks":', d.forks, ',"internal":', d.internal,
@@ -158,12 +162,12 @@ def overview_json(req: Request, c: Cache) raises -> Response:
             out.write(',"owner":', _q(d.owner), ',"repos":', _strs_json(rs))
         out += "}"
     out += '],"most_active":['
-    for i in range(len(c.active_repos)):
+    for i in range(len(v.active_repos)):
         if i > 0:
             out += ","
         out.write(
-            '{"repo":', _q(c.active_repos[i]), ',"commits_30d":', c.active_commits[i],
-            ',"mojo_lines_30d":', c.active_lines[i], "}",
+            '{"repo":', _q(v.active_repos[i]), ',"commits_30d":', v.active_commits[i],
+            ',"mojo_lines_30d":', v.active_lines[i], "}",
         )
     out += "]}"
     return ok_json(out)
@@ -171,20 +175,22 @@ def overview_json(req: Request, c: Cache) raises -> Response:
 
 def search_json(req: Request, c: Cache, qv: List[Float32] = List[Float32]()) raises -> Response:
     """The text matches, then the repos related by meaning; each with
-    `match` (`text` or `meaning`) and, for meaning, `score` (the cosine)."""
+    `match` (`text` or `meaning`) and, for meaning, `score` (the cosine).
+    With `?forge=1`, only the repos that publish on mojo-forge."""
     try:
         var q = String(url_decode(req.query_param("q")).strip())
+        var forge = req.query_param("forge") == "1"
         var out = String("[")
         if q.byte_length() > 0:
             var first = True
-            var hits = _matches(q, c)
+            var hits = _matches(q, c, forge)
             for i in hits:
                 if not first:
                     out += ","
                 first = False
                 var j = _lib_json(c.libs[i], c.categories[i] if i < len(c.categories) else String())
                 out.write(String(j[byte = : j.byte_length() - 1]), ',"match":"text"}')
-            for ref r in meaning_hits(c, qv, hits):
+            for ref r in meaning_hits(c, qv, hits, forge):
                 if not first:
                     out += ","
                 first = False
@@ -248,12 +254,16 @@ def _lib_json(l: Library, category: String = String()) -> String:
 
 
 def index_json(req: Request, c: Cache, qv: List[Float32] = List[Float32]()) raises -> Response:
-    """Every repo; with `?q=`, only the ones `/api/search` finds (`search_json`)."""
+    """Every repo; with `?q=`, only the ones `/api/search` finds (`search_json`);
+    with `?forge=1`, only the ones that publish on mojo-forge."""
     if String(url_decode(req.query_param("q")).strip()).byte_length() > 0:
         return search_json(req, c, qv)
     var out = String("[")
     var first = True
+    var forge = req.query_param("forge") == "1"
     for i in range(len(c.libs)):
+        if forge and (i >= len(c.forged) or not c.forged[i]):
+            continue
         if not first:
             out += ","
         first = False
