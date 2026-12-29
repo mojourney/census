@@ -3,6 +3,14 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.50.0 - 2026-12-29
+
+- **A Forge view**: the header's switch, or `?forge=1`, shows the home page, Repos
+  and Search for only the repos that publish a package on mojo-forge. (#359)
+
+- **Forks on mojo-forge**: a fork that publishes a package there now counts, such
+  as magmalake/postgres.mojo. (#360)
+
 ## 1.49.0 - 2026-12-28
 
 - **The home page's mojo-forge card opens the channel**: click anywhere on it to
