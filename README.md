@@ -8,7 +8,7 @@ A lake of GitHub activity built on [magmalake](https://magmalake.dev), and
 a console that shows how Mojo repos have grown. Everything is Mojo, in
 one pixi project: [morca](https://github.com/morca-dev/morca)
 pipelines write Iceberg tables, the project's own `morca` schedules them,
-and a [flare](https://github.com/magmalake/flare_mlake) app reads the
+and a [flare](https://github.com/ehsanmok/flare) app reads the
 tables.
 
 It runs on one Hetzner Cloud server, with its tables in Hetzner Object
@@ -244,8 +244,9 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   embedded again (`input_hash`), so most runs embed a few or none and
   commit nothing. All 1,216 repositories take about 2 s on an M4 and about
   7 s on four arm64 cores. The model isn't in the image: a run downloads
-  what `MOJO_EMBED_MODEL` lacks (133 MB) from Hugging Face, pinned to a
-  revision, and checks the weights' hash (`model_rev`).
+  what `MOJO_EMBED_MODEL` lacks (133 MB) from the stack's asset store
+  (`morca assets ls`) or, the first time, from Hugging Face, pinned to a
+  revision, and checks each file's hash.
 - **`pipelines/mojo_live.mojo`**: hourly partitions (morca `Hourly`), one run
   an hour that polls every 20 minutes until the hour ends: GitHub's GraphQL
   API gives the default-branch heads of 100 repositories a query (1 point),
