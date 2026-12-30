@@ -3,6 +3,10 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.51.0 - 2026-12-30
+
+- **The embedding model comes from the stack's asset store** (`morca assets ls`), on morca 0.56.0: the first run after the deploy downloads it from Hugging Face once more, and the console shares that copy with deploy tools 0.39.4 or later. (#362)
+
 ## 1.50.0 - 2026-12-29
 
 - **A Forge view**: the header's switch, or `?forge=1`, shows the home page, Repos
