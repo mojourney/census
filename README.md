@@ -689,10 +689,11 @@ that replaces the scheduler does by itself. To change a setting: edit
 
 morca's [dev stack](https://github.com/morca-dev/morca/blob/main/docs/hetzner.md#a-dev-stack)
 is a second, smaller server for trying a release or a deploy-script change
-before production. Its scheduler reads `morca.dev.toml` (the image has it at
-`/opt/morca/morca.dev.toml`; the stack sets `MORCA_CONFIG` to it): the same
-pipelines, without fills or the bgent pool, so it never backfills from 2023.
-CI keeps the two files' pipelines the same.
+before production. Its settings are `morca.toml` with the stack's
+[overlay](https://github.com/morca-dev/morca/blob/main/docs/hetzner.md#a-stacks-overlay)
+on it, a small file kept with the stack's own settings: the same pipelines,
+without the backfill from 2023 or the keys only production has. CI registers
+`morca.toml` alone and with an overlay like it (`tests/morca.overlay.toml`).
 
 Its server exists only while a release is being tried. A release's image is
 built from its tag (`ghcr.io/mojourney/census:X.Y.Z`), checked on the dev stack

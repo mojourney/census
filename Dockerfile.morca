@@ -165,10 +165,9 @@ COPY --from=build /src/project/.pixi/envs/default/ssl /src/project/.pixi/envs/de
 COPY --from=build /src/project/.pixi/envs/default/ssl /opt/morca/ssl
 # The census's settings, and what `morca register` (no arguments) reads: every
 # pipeline in morca.toml, from MORCA_PIPELINES_DIR, with the commit and source
-# these were built from. morca.dev.toml is the dev stack's (no fills, no
-# worker pool), which it reads with MORCA_CONFIG=/opt/morca/morca.dev.toml;
-# morca.lab.toml the lab stack's (ballast only).
-COPY --from=build /src/project/morca.toml /src/project/morca.dev.toml /src/project/morca.lab.toml /opt/morca/
+# these were built from. What another stack runs differently is in its
+# overlay, which deploy.sh sends to its server (ops-secrets).
+COPY --from=build /src/project/morca.toml /opt/morca/
 # The console's Changelog tab (/how/changelog) reads it; deploy.sh reads
 # upgrade.toml, the steps a deploy of each release needs (MORCA_UPGRADE).
 COPY --from=build /src/project/CHANGELOG.md /src/project/upgrade.toml /opt/morca/

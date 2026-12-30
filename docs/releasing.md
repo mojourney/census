@@ -23,7 +23,10 @@ curl -fsSL https://github.com/morca-dev/morca/releases/latest/download/morca-het
 If the latest release's are older than that, run them from `deploy/hetzner` in a
 checkout of morca's main.
 
-Beta's settings are `ops-secrets/dev/hetzner.env`. Steps 1 to 3 and 5 run on the
+Beta's settings are `ops-secrets/dev/hetzner.env`, and what it runs
+differently from `morca.toml` is `morca.overlay.toml` beside it. A pipeline or
+secret that beta mustn't have needs a line there; a deploy checks the two
+together before it changes anything. Steps 1 to 3 and 5 run on the
 Mac mini (bgent) or the laptop: both have beta's hcloud context (`orca-dev`)
 and a SOPS key for `dev/`. Step 4 is the laptop's alone. A machine whose ssh key
 isn't the one `hetzner.env` names says so in its own
