@@ -1,0 +1,1 @@
+- **Built on morca's runtime image**: the image takes `morca`, `morca_maintain`, git, the CA certificates and `llvm-symbolizer` from `ghcr.io/morca-dev/morca-runtime`, and is distroless. The census builds only its console and pipelines. (#365)
