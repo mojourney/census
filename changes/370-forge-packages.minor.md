@@ -1,1 +1,0 @@
-- **Forge packages in search and the MCP tools**: `/api/search`, `/api/repos` and the MCP tools give each repo's mojo-forge packages, and `search_repos` and `list_repos` take `forge` to keep only the repos that have one (#370).
