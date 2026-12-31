@@ -911,6 +911,16 @@ def test_forge_scope() raises:
     for path in ["/api/repos?forge=1", "/api/search?q=acme&forge=1"]:
         var j = _body(_get(r, String(path)))
         assert_true('"repo":"acme/http"' in j and not '"repo":"acme/tomlkit"' in j)
+        assert_true(
+            '"forge_packages":[{"name":"sockets","version":"1.3.3",'
+            '"url":"https://prefix.dev/channels/mojo-forge/packages/sockets"}]' in j, j
+        )
+    # Every repo's row has them, and `limit` keeps the first ones.
+    for path in ["/api/repos", "/api/search?q=acme", "/api/search?q=acme&limit=0", "/api/search?q=acme&limit=x"]:
+        var j = _body(_get(r, String(path)))
+        assert_equal(j.count('"forge_packages":['), 2)
+        assert_equal(j.count('"forge_packages":[]'), 1)
+    assert_equal(_body(_get(r, "/api/search?q=acme&limit=1")).count('"repo":"acme/'), 1)
     # Nothing on mojo-forge yet.
     assert_true("No packages yet" in _body(_get(_router(), "/?forge=1")))
 
