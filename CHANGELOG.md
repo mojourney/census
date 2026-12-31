@@ -3,6 +3,14 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.52.0 - 2026-12-31
+
+- **One `morca.toml`**: what beta and the lab stack run differently is an overlay in ops-secrets, in place of `morca.dev.toml` and `morca.lab.toml`. Production's settings don't change. (#364)
+
+- **Built on morca's runtime image**: the image takes `morca`, `morca_maintain`, git, the CA certificates and `llvm-symbolizer` from `ghcr.io/morca-dev/morca-runtime`, and is distroless. The census builds only its console and pipelines. (#365)
+
+- **This Week in Mojo has an "On the forum" section**: up to eight threads from forum.modular.com, each with a short summary. An issue text saved earlier needs a `{{forum}}` line to have it. (#366)
+
 ## 1.51.0 - 2026-12-30
 
 - **The embedding model comes from the stack's asset store** (`morca assets ls`), on morca 0.56.0: the first run after the deploy downloads it from Hugging Face once more, and the console shares that copy with deploy tools 0.39.4 or later. (#362)
