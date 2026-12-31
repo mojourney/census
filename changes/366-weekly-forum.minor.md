@@ -1,0 +1,1 @@
+- **This Week in Mojo has an "On the forum" section**: up to eight threads from forum.modular.com, each with a short summary. An issue text saved earlier needs a `{{forum}}` line to have it. (#366)

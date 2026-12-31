@@ -41,7 +41,7 @@ struct Sections(Copyable, Movable):
 
 
 def generated(draft: Draft, facts: List[Fact], eco: List[EcoFact], blogs: String) raises -> Dict[String, String]:
-    """Every section but the spotlight."""
+    """Every section but the spotlight and the forum's."""
     var out = Dict[String, String]()
     out["intro"] = draft.intro
     out["mojo"] = mojo_section(draft, facts)

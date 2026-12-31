@@ -6,7 +6,8 @@ census sees (new libraries, rising ones, releases, packages on mojo-forge),
 counted from its tables with no model (`digest.ecosystem`), with a
 spotlight on one community library, a different one each week: the
 editor's queued choice with the highest priority, else the most active
-library, written up by GLM 5.3 (`digest.spotlights`), and the week's
+library, written up by GLM 5.3 (`digest.spotlights`), what the Modular
+forum talked about, summarized by GLM 5.3 (`digest.forum`), and the week's
 posts on the blogs the editor follows (`digest.blog_posts`, which
 blog_feeds fills daily). Each section goes where the editor's own text for
 the week (written in the console at /editor/weekly) has its placeholder,
@@ -60,6 +61,14 @@ is a row in `digest.spotlights`; a week whose spotlight is written keeps
 it on a rerun, and one the model gave nothing usable for goes without
 (the step doesn't fail), to be tried again on the next run of the week.
 
+`forum` runs once per run, after it (`forum_section`): for each week it reads the
+week's posts on forum.modular.com, and GLM 5.3 picks up to eight threads and
+says in a sentence or two what each was about. The titles, links and
+counts are the forum's. Each attempt is a row in `digest.forum`; a week whose
+section is written keeps it on a rerun. A forum that doesn't answer or a
+model that gives nothing usable leaves the issue without the section, and
+doesn't fail the step.
+
 `draft_issue` runs once per run, over its weeks. For each it sends the
 week's facts, with their ids, to GLM 5.3 on Modular Cloud (`draft`), which answers
 with an intro and bullets for Mojo and for MAX as JSON, breaking changes
@@ -69,7 +78,7 @@ prompt, the model's answer and the Markdown are appended to
 `digest.drafts`, so a week drafted again keeps its earlier drafts. Each draft is
 also assembled with the week's ecosystem section into an issue, as
 Markdown and HTML, appended to `digest.issues`, with the week's spotlight
-between the two sections and the Blogs section last: the posts of
+between the two sections, the forum's after them and the Blogs section last: the posts of
 `digest.blog_posts` published in the week (Monday to Sunday UTC, as the
 rest), by blog in the editor's order, less those the editor hid at
 /editor/blogs (`blog_list`, read as the step runs), and none of it when
@@ -109,6 +118,7 @@ from morca.tables import BatchBuilder, append, ensure_table, scan, table
 from cols import bool_at, col, i64_at, str_at
 from command import make_dirs
 from fetch import kit
+from forum import forum_week
 from draft import MODEL, draft_week, render
 from ecosystem import EcoFact, ecosystem_markdown, week_facts
 from issue import issue_title, markdown_html
@@ -134,6 +144,7 @@ from lake import (
     DIGEST_BROADCASTS,
     DIGEST_DRAFTS,
     DIGEST_ECOSYSTEM,
+    DIGEST_FORUM,
     DIGEST_ISSUES,
     DIGEST_MODULAR,
     DIGEST_SECTIONS,
@@ -148,6 +159,7 @@ from lake import (
     digest_drafts_schema,
     digest_ecosystem_schema,
     digest_ecosystem_spec,
+    digest_forum_schema,
     digest_issues_schema,
     digest_modular_schema,
     digest_modular_spec,
@@ -449,6 +461,70 @@ def spotlight(mut ctx: Ctx, weeks: Seq[ModularWeek]) raises -> Seq[ModularWeek]:
     return weeks.copy()
 
 
+def _forums(mut ctx: Ctx) raises -> Dict[String, Tuple[Int64, String]]:
+    """Each week's forum section in `digest.forum`, its newest `ok` row: when
+    it was written and its Markdown."""
+    var out = Dict[String, Tuple[Int64, String]]()
+    var t = table(ctx, DIGEST_FORUM)
+    if not t.metadata.has_current_snapshot:
+        return out^
+    for b in scan(ctx, t).to_batches():
+        var iw = col(b, "week")
+        var iat = col(b, "created_at")
+        var istatus = col(b, "status")
+        var imd = col(b, "markdown")
+        for r in range(b.num_rows):
+            if str_at(b.column(istatus), r) != "ok":
+                continue
+            var w = str_at(b.column(iw), r)
+            var at = i64_at(b.column(iat), r)
+            if w in out and out[w][0] >= at:
+                continue
+            out[w] = (at, str_at(b.column(imd), r))
+    return out^
+
+
+def forum_section(mut ctx: Ctx, weeks: Seq[ModularWeek]) raises -> Seq[ModularWeek]:
+    """Writes each of the run's weeks' forum section (`forum.forum_week`) to
+    `digest.forum`; a week that has one keeps it. Hands the weeks on."""
+    var t = ensure_table(ctx, DIGEST_FORUM, digest_forum_schema())
+    var have = _forums(ctx)
+    var b = BatchBuilder(digest_forum_schema())
+    var c = b.roots.copy()
+    for i in range(len(weeks)):
+        ref w = weeks.items[i]
+        if w.week in have:
+            ctx.log(String(w.week, ": keeps its forum section"))
+            continue
+        var f = forum_week(w.start, w.start + 7 * 86400)
+        var status = String("ok")
+        if f.error:
+            status = f.error.copy()
+            ctx.log(String(w.week, ": no forum section: ", f.error))
+        elif not f.markdown:
+            status = String("nothing to report")
+        ctx.log(String(
+            w.week, ": forum: ", f.posts, " posts in ", f.threads, " threads, ", f.lines,
+            " in the section, ", f.input_tokens, " tokens in and ", f.output_tokens, " out in ",
+            f.calls, " requests",
+        ))
+        b.add_str(c[0], w.week)
+        b.add_int(c[1], now() * 1_000_000)
+        b.add_str(c[2], status)
+        b.add_int(c[3], Int64(f.posts))
+        b.add_int(c[4], Int64(f.threads))
+        b.add_int(c[5], Int64(f.lines))
+        add_str_or_null(b, c[6], f.prompt)
+        add_str_or_null(b, c[7], f.answer)
+        add_str_or_null(b, c[8], f.markdown)
+        b.add_str(c[9], MODEL)
+        b.add_int(c[10], f.input_tokens)
+        b.add_int(c[11], f.output_tokens)
+    if b.rows() > 0:
+        _ = append(ctx, t, [b^.build()])
+    return weeks.copy()
+
+
 def draft_issue(mut ctx: Ctx, weeks: Seq[ModularWeek]) raises -> Int:
     """Drafts each of the run's weeks from its rows in `digest.modular` and
     appends the drafts to `digest.drafts` as one snapshot; returns how many
@@ -459,6 +535,7 @@ def draft_issue(mut ctx: Ctx, weeks: Seq[ModularWeek]) raises -> Int:
     var facts = _facts(ctx, weeks)
     var eco = _eco_facts(ctx, weeks)
     var spots = _spotlights(ctx)
+    var forums = _forums(ctx)
     var blogs = read_blogs(ctx)
     var bi = BatchBuilder(digest_issues_schema())
     var ci = bi.roots.copy()
@@ -506,6 +583,8 @@ def draft_issue(mut ctx: Ctx, weeks: Seq[ModularWeek]) raises -> Int:
                     ctx.log(String(w.week, ": ", p))
             var sections = generated(draft, fs, eco[w.week], blog_md)
             sections["spotlight"] = spot
+            var forum_md = forums[w.week][1] if w.week in forums else String()
+            sections["forum"] = forum_md
             add_sections(bs, w.week, Sections(created * 1_000_000, ISSUE, sections.copy()))
             var body = fill(text, sections)
             bi.add_str(ci[0], w.week)
@@ -539,6 +618,9 @@ def draft_issue(mut ctx: Ctx, weeks: Seq[ModularWeek]) raises -> Int:
                         f.write(spot)
                         f.write("\n")
                     f.write(ecosystem_markdown(eco[w.week]))
+                    if forum_md:
+                        f.write("\n")
+                        f.write(forum_md)
                     if blog_md:
                         f.write("\n")
                         f.write(blog_md)
@@ -734,6 +816,19 @@ comptime SpotlightStep = Step[
     reads=[REPOS, COMMITS, REPO_STATS, RELEASES, DIGEST_SPOTLIGHTS],
     writes=[DIGEST_SPOTLIGHTS],
 ]
+# `Gather`: once per run, one week after another. `writes=`: every attempt
+# is kept; a week's newest `ok` row is its section.
+comptime ForumStep = Step[
+    "forum",
+    Seq[ModularWeek],
+    Seq[ModularWeek],
+    forum_section,
+    Gather,
+    after=SpotlightStep,
+    retries=1,
+    reads=[DIGEST_FORUM],
+    writes=[DIGEST_FORUM],
+]
 # `Gather` after `Gather`: once per run, with every week's `ModularWeek`. It reads the
 # facts back from the tables rather than taking them as the step's input,
 # which morca keeps small. `writes=`, not `replaces=`: every draft and
@@ -744,9 +839,9 @@ comptime DraftIssue = Step[
     Int,
     draft_issue,
     Gather,
-    after=SpotlightStep,
+    after=ForumStep,
     retries=1,
-    reads=[DIGEST_MODULAR, DIGEST_ECOSYSTEM, DIGEST_SPOTLIGHTS, DIGEST_BLOG_POSTS],
+    reads=[DIGEST_MODULAR, DIGEST_ECOSYSTEM, DIGEST_SPOTLIGHTS, DIGEST_FORUM, DIGEST_BLOG_POSTS],
     writes=[DIGEST_DRAFTS, DIGEST_SECTIONS, DIGEST_ISSUES],
 ]
 # `Gather` after `Gather`: once per run, after the issues are written; it
@@ -772,6 +867,7 @@ comptime WeeklyDigest = Pipeline[
     ModularWeekStep,
     EcosystemWeekStep,
     SpotlightStep,
+    ForumStep,
     DraftIssue,
     KitBroadcast,
     partitions=Weekly["2026-W46"],

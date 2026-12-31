@@ -209,8 +209,9 @@ memory_gb = "auto..4"
 secrets = { MODULAR_API_KEY = "orca/modular-cloud-api-key", KIT_API_KEY = "orca/kit-api-key" }
 
 # The week's sections so far, for the editor's preview
-# (pipelines/weekly_preview.mojo): daily at 07:30 UTC, one request to GLM
-# 5.3 as weekly_digest makes (up to 5 to 11 cents a night).
+# (pipelines/weekly_preview.mojo): daily at 07:30 UTC, the draft's and the
+# forum's requests to GLM 5.3 as weekly_digest makes them (up to 5 to 11
+# cents a night, and a few for the forum).
 [pipelines.weekly_preview]
 memory_gb = "auto..4"
 secrets = { MODULAR_API_KEY = "orca/modular-cloud-api-key" }
