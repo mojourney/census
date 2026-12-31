@@ -122,7 +122,7 @@ jobs:
             -e GHARCHIVE_HOURS=0 -e MORCA_WAREHOUSE=/tmp/w gharchive-image \
             -c 'gharchive run --partitions 2025-01-01'
       # What mojo_history and mojo_versions do: a blobless clone, a fetch and
-      # a blob fetched on demand, with git's own libcurl (Dockerfile.morca).
+      # a blob fetched on demand, with the runtime image's git.
       - name: git clones and fetches over HTTPS inside the image
         run: |
           docker run --rm --entrypoint sh gharchive-image -ec '

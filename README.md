@@ -392,8 +392,8 @@ zstd-mojo 0.1.5 they find their shared libraries without `CONDA_PREFIX`),
 though Postgres and `git` come from the pixi environment.
 
 ```sh
-pixi run build      # build/morca, build/console, build/{gharchive,mojo_repos,...}: links to two multi-call binaries
-pixi run build-gharchive   # one program alone (build-morca, build-console, build-mojo-stats...)
+pixi run build      # build/console, build/{gharchive,mojo_repos,...} (links to one binary), build/morca (a link to morca-mojo's)
+pixi run build-gharchive   # one program alone (build-console, build-mojo-stats...)
 pixi run test       # version ordering, history and tag parsing, events, activity, GitHub stats
 ```
 
@@ -868,8 +868,8 @@ Every table keeps thirty days of snapshots (morca's default) and
 `gharchive.events` a week (`lake.events_properties`, 168 hourly commits);
 each commit deletes the metadata files beyond the last hundred. The
 scheduler expires every table by that policy once a day through
-`build/morca_maintain` (`bin/morca_maintain.mojo`, built by `pixi run build`
-beside `morca`), keeping whatever a run that can still resume read or
+`morca_maintain` (morca-mojo's; `pixi run build` links it beside
+`build/morca`), keeping whatever a run that can still resume read or
 committed, and the last run's snapshots. By hand:
 
 ```
