@@ -3,6 +3,10 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.53.0 - 2026-12-31
+
+- **Forge packages in search and the MCP tools**: `/api/search`, `/api/repos` and the MCP tools give each repo's mojo-forge packages, and `search_repos` and `list_repos` take `forge` to keep only the repos that have one (#370).
+
 ## 1.52.0 - 2026-12-31
 
 - **One `morca.toml`**: what beta and the lab stack run differently is an overlay in ops-secrets, in place of `morca.dev.toml` and `morca.lab.toml`. Production's settings don't change. (#364)
