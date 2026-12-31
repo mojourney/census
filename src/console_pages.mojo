@@ -125,7 +125,8 @@ def api_pages() -> List[SitePage]:
             "All repos",
             (
                 "Every repo with its description, topics, stars, forks, license, lines of"
-                " Mojo, Mojo version, tooling, dependencies and category, incidental Mojo"
+                " Mojo, Mojo version, tooling, dependencies, category and packages on mojo-forge"
+                " (`forge_packages`: name, version and page), incidental Mojo"
                 " ones included and marked; `?q=` keeps the ones /api/search finds,"
                 " `?forge=1` the ones on mojo-forge."
             ),
@@ -138,7 +139,7 @@ def api_pages() -> List[SitePage]:
                 "The repos whose name, GitHub topics or description match `q`, then those"
                 ' related by meaning; each row as in /api/repos with `match` ("text" or'
                 ' "meaning"). `&forge=1` searches only the repos on mojo-forge, by package'
-                " name too."
+                " name too; `&limit=10` gives the first ten."
             ),
             "",
         ),

@@ -6,7 +6,7 @@ from flare.http import Request, Response, internal_error, not_found, ok_json, re
 
 from days import day_text
 from deps import other_owners
-from forge import forge_url
+from forge import packages_json
 from incidental import is_incidental
 from jscan import micros_to_iso
 from committype import typed_commits
@@ -173,29 +173,38 @@ def overview_json(req: Request, c: Cache) raises -> Response:
     return ok_json(out)
 
 
+def _limit(req: Request) -> Int:
+    """`?limit=`, or no limit when it isn't a positive number."""
+    try:
+        var n = Int(req.query_param("limit"))
+        return n if n > 0 else Int.max
+    except:
+        return Int.max
+
+
 def search_json(req: Request, c: Cache, qv: List[Float32] = List[Float32]()) raises -> Response:
     """The text matches, then the repos related by meaning; each with
     `match` (`text` or `meaning`) and, for meaning, `score` (the cosine).
-    With `?forge=1`, only the repos that publish on mojo-forge."""
+    With `?forge=1`, only the repos that publish on mojo-forge; with
+    `?limit=N`, the first N."""
     try:
         var q = String(url_decode(req.query_param("q")).strip())
         var forge = req.query_param("forge") == "1"
+        var limit = _limit(req)
         var out = String("[")
         if q.byte_length() > 0:
-            var first = True
+            var n = 0
             var hits = _matches(q, c, forge)
             for i in hits:
-                if not first:
-                    out += ","
-                first = False
-                var j = _lib_json(c.libs[i], c.categories[i] if i < len(c.categories) else String())
-                out.write(String(j[byte = : j.byte_length() - 1]), ',"match":"text"}')
+                if n >= limit:
+                    break
+                out.write("," if n > 0 else "", _row_json(c, i), ',"match":"text"}')
+                n += 1
             for ref r in meaning_hits(c, qv, hits, forge):
-                if not first:
-                    out += ","
-                first = False
-                var j = _lib_json(c.libs[r.index], c.categories[r.index] if r.index < len(c.categories) else String())
-                out.write(String(j[byte = : j.byte_length() - 1]), ',"match":"meaning","score":', r.score, "}")
+                if n >= limit:
+                    break
+                out.write("," if n > 0 else "", _row_json(c, r.index), ',"match":"meaning","score":', r.score, "}")
+                n += 1
         out += "]"
         return ok_json(out)
     except e:
@@ -253,6 +262,13 @@ def _lib_json(l: Library, category: String = String()) -> String:
     )
 
 
+def _row_json(c: Cache, i: Int) raises -> String:
+    """Repo `i` as `/api/repos` and `/api/search` list it, with its packages
+    on mojo-forge and no closing brace, so the caller can add fields."""
+    var j = _lib_json(c.libs[i], c.categories[i] if i < len(c.categories) else String())
+    return String(j[byte = : j.byte_length() - 1], ',"forge_packages":', c.packages_of(c.libs[i].repo))
+
+
 def index_json(req: Request, c: Cache, qv: List[Float32] = List[Float32]()) raises -> Response:
     """Every repo; with `?q=`, only the ones `/api/search` finds (`search_json`);
     with `?forge=1`, only the ones that publish on mojo-forge."""
@@ -267,7 +283,7 @@ def index_json(req: Request, c: Cache, qv: List[Float32] = List[Float32]()) rais
         if not first:
             out += ","
         first = False
-        out += _lib_json(c.libs[i], c.categories[i] if i < len(c.categories) else String())
+        out.write(_row_json(c, i), "}")
     out += "]"
     return ok_json(out)
 
@@ -446,15 +462,8 @@ def repo_json(req: Request, c: Cache) raises -> Response:
                 out += ","
             first = False
             out.write('{"repo":', _q(n.repo), ',"score":', n.score, "}")
-        out += '],"forge_packages":['
-        for i in range(len(data.forge)):
-            ref p = data.forge[i]
-            out.write(
-                "," if i > 0 else "", '{"name":', _q(p.package), ',"version":', _q(p.version),
-                ',"url":', _q(forge_url(p.package)), "}",
-            )
         out.write(
-            '],"similar_from":{"model":', _q(c.embed_model), ',"model_rev":', _q(c.embed_rev),
+            '],"forge_packages":', packages_json(data.forge), ',"similar_from":{"model":', _q(c.embed_model), ',"model_rev":', _q(c.embed_rev),
             ',"snapshot":', c.embed_snapshot, ',"categories_version":', CATEGORIES_VERSION, "}}",
         )
         return ok_json(out)

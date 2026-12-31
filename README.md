@@ -349,7 +349,9 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   JSON under `/api/` (`/api/overview`, `/api/repos`, `/api/repos?q=`, ...),
   an MCP server for agents at `POST /mcp` (`src/console_mcp.mojo`: Streamable
   HTTP, stateless; read-only tools `search_repos`, `list_repos`, `get_repo`,
-  `similar_repos`, `version_adoption` and `overview`, and `get_more_tools`,
+  `similar_repos`, `version_adoption` and `overview`, each repo with its
+  packages on mojo-forge and the first two with a `forge` filter, and
+  `get_more_tools`,
   PostHog's tool for an agent to report a capability the server lacks, which
   reads nothing and only records the report in PostHog; at most
   `MCP_CALLS_PER_MINUTE` tool calls a minute per client, default 60),

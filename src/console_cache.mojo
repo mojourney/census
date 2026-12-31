@@ -6,7 +6,7 @@ from std.os import getenv
 
 from contributors import RepoContributors, read_contributors
 from board import Board, board_of
-from forge import Forge, ForgePackage, read_forge
+from forge import Forge, ForgePackage, packages_json, read_forge
 from listing import NEW_30D, NEW_LAST_MONTH, NEW_MONTH
 from model import (
     Gain,
@@ -399,6 +399,10 @@ struct Cache(Movable):
 
     def data(self, repo: String) -> RepoData:
         return self.details.get(repo, RepoData())
+
+    def packages_of(self, repo: String) raises -> String:
+        """What `repo` publishes on mojo-forge, as a JSON list."""
+        return packages_json(self.details[repo].forge) if repo in self.details else String("[]")
 
     def category_of(self, repo: String) -> String:
         for i in range(len(self.libs)):
