@@ -45,6 +45,7 @@ def placeholders() -> List[Tuple[String, String]]:
         ("spotlight", "the library spotlight, from the queue if it has one"),
         ("ecosystem", "the census: new and rising libraries, releases"),
         ("forge", "packages new and updated on mojo-forge"),
+        ("forum", "the forum's threads of the week, summarized by the model"),
         ("blogs", "the week's blog posts"),
     ]
 

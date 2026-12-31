@@ -49,6 +49,7 @@ comptime DIGEST_EDITIONS = "digest.editions"
 comptime DIGEST_KIT_UPDATES = "digest.kit_updates"
 comptime DIGEST_BROADCASTS = "digest.broadcasts"
 comptime DIGEST_SPOTLIGHTS = "digest.spotlights"
+comptime DIGEST_FORUM = "digest.forum"
 comptime DIGEST_BLOG_FEEDS = "digest.blog_feeds"
 comptime DIGEST_BLOG_POSTS = "digest.blog_posts"
 
@@ -824,6 +825,32 @@ saved)."""
 
 def digest_spotlights_schema() raises -> Schema:
     return Schema.parse(DIGEST_SPOTLIGHTS_SCHEMA)
+
+
+comptime DIGEST_FORUM_SCHEMA = (
+    '{"schema-id":0,"type":"struct","fields":['
+    '{"id":1,"name":"week","required":true,"type":"string"},'
+    '{"id":2,"name":"created_at","required":true,"type":"timestamptz"},'
+    '{"id":3,"name":"status","required":true,"type":"string"},'
+    '{"id":4,"name":"posts","required":true,"type":"long"},'
+    '{"id":5,"name":"threads","required":true,"type":"long"},'
+    '{"id":6,"name":"lines","required":true,"type":"long"},'
+    '{"id":7,"name":"prompt","required":false,"type":"string"},'
+    '{"id":8,"name":"answer","required":false,"type":"string"},'
+    '{"id":9,"name":"markdown","required":false,"type":"string"},'
+    '{"id":10,"name":"model","required":true,"type":"string"},'
+    '{"id":11,"name":"input_tokens","required":true,"type":"long"},'
+    '{"id":12,"name":"output_tokens","required":true,"type":"long"}]}'
+)
+"""One row per attempt at a week's forum section of This Week in Mojo
+(`forum`), appended by weekly_digest's forum step: the posts and threads of
+the week it read, the prompt, the model's answer, how many threads the
+section has and its Markdown. `status` is `ok`, or why there is no
+section. A week's section is its newest `ok` row."""
+
+
+def digest_forum_schema() raises -> Schema:
+    return Schema.parse(DIGEST_FORUM_SCHEMA)
 
 
 comptime DIGEST_BLOG_FEEDS_SCHEMA = (

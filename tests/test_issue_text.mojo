@@ -107,7 +107,7 @@ def test_problems() raises:
     assert_true("twice" in got[0])
     assert_true("line of its own: {{max}} now" in got[1])
     assert_true("{{typo}}" in got[2])
-    assert_equal(left_out("{{intro}}\n{{mojo}}\n{{max}}\n{{nightlies}}\n{{ecosystem}}\n{{blogs}}"), ["spotlight", "forge"])
+    assert_equal(left_out("{{intro}}\n{{mojo}}\n{{max}}\n{{nightlies}}\n{{ecosystem}}\n{{blogs}}"), ["spotlight", "forge", "forum"])
 
 
 def test_summary() raises:

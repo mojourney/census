@@ -307,7 +307,8 @@ GH Archive ──gharchive──▶ gharchive.events ──mojo_repos──▶ m
   console counts them, a library without a description on GitHub with its
   README's first sentence (`src/readme.mojo`), into `digest.ecosystem`; `draft_issue` puts the two
   sections together as Markdown and HTML (`src/issue.mojo`) in
-  `digest.issues`, with a Blogs section last when the followed blogs
+  `digest.issues`, then what the forum talked about (`forum`,
+  `src/forum.mojo`, `digest.forum`), with a Blogs section last when the followed blogs
   published in the week (`digest.blog_posts`, below). Scheduled for Mondays at 04:30 Pacific ("This Week in
   Mojo" below). `tests/test_weekdigest.mojo`, `tests/test_draft.mojo` and
   `tests/test_issue.mojo` test it without git or the network.
@@ -499,6 +500,15 @@ under the text (links, stars, forks, age, license) is added from the census,
 so leave those out of it. With nothing left in the queue the run picks and
 writes one itself. The queue is one JSON file per library beside the warehouse
 (`s3://<bucket>/editor/spotlights/`, `src/spotlight_queue.mojo`).
+
+Before the blogs comes "On the forum" (`{{forum}}`): up to eight threads that
+had posts on forum.modular.com in the week, each with a sentence or two by GLM
+5.3 on what it was about. The step reads the week's posts from the forum's
+public `/posts.json`, without the Nightly category; the titles, links and
+counts are the forum's, and a line that names no thread of the week or has a
+URL in it is dropped. If the forum or the model fails, the issue goes out
+without the section. A text saved before this section existed has no
+`{{forum}}` line: add one to have it.
 
 The issue ends with a Blogs section: the posts the followed blogs published
 in the week (Monday to Sunday UTC, as the rest of the issue), grouped by

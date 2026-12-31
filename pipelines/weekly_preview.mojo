@@ -11,7 +11,8 @@ how), from the facts so far: modular/modular's commits and changelogs since
 Monday (`modularweek`), drafted by GLM 5.3 in one request (5 to 11 cents,
 less early in the week), the census's counts (`ecosystem.week_facts`, stars
 from the counts so far), mojo-forge's packages and the followed blogs'
-posts. The spotlight is there only when the editor's queue has one for the
+posts, and what the forum talked about so far, summarized by GLM 5.3 in a
+second request. The spotlight is there only when the editor's queue has one for the
 week; the one weekly_digest would write itself is left for Monday. A week
 with no facts yet gets its counted sections and no intro.
 
@@ -32,6 +33,7 @@ from cols import col, str_at
 from days import days_of
 from draft import Draft, draft_week
 from ecosystem import week_facts
+from forum import forum_week
 from issue_text import week_at, week_start
 from lake import (
     COMMITS,
@@ -98,6 +100,11 @@ def preview(mut ctx: Ctx, d: Day) raises -> Int:
         draft = a.draft.value().copy()
         ctx.log(String(name, ": ", draft.bullets(), " bullets, ", a.calls, " requests, $", a.usd()))
     var made = generated(draft, got.facts, eco, blogs)
+    var f = forum_week(start, end)
+    if f.error:
+        ctx.log(String("forum: no section: ", f.error))
+    ctx.log(String("forum: ", f.posts, " posts in ", f.threads, " threads, ", f.lines, " in the section"))
+    made["forum"] = f.markdown.copy()
     var spot = _queued_spotlight(ctx, start)
     if spot:
         made["spotlight"] = spot
