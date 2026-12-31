@@ -1,0 +1,1 @@
+- **One `morca.toml`**: what beta and the lab stack run differently is an overlay in ops-secrets, in place of `morca.dev.toml` and `morca.lab.toml`. Production's settings don't change. (#364)

@@ -3,6 +3,12 @@
 # /opt/morca/morca.toml (MORCA_CONFIG) and the binaries at /opt/morca/pipelines.
 # To change a setting: edit this file, merge, deploy the new image, register
 # again. morca-dev/morca docs/morca-toml.md and docs/hetzner.md say more.
+#
+# These are production's settings. What another stack runs differently (beta
+# never backfills, has no Kit key...) is in its overlay, laid on this file:
+# <stack>/morca.overlay.toml in ops-secrets, beside the stack's hetzner.env.
+# tests/morca.overlay.toml is one like beta's, for CI. A pipeline only
+# another stack runs is here with enabled = false.
 
 [defaults]
 # One run of a pipeline at a time. Concurrent commits to one table are safe
@@ -233,6 +239,15 @@ memory_gb = "auto..1"
 # is behind (pipelines/activity_watch.mojo). It reads one column.
 [pipelines.activity_watch]
 memory_gb = "auto..1"
+
+# Runs with known peaks, to check the memory and cores morca learns to ask
+# for (morca #269, census #97). Not in production: beta's and the lab stack's
+# overlays turn it on. pipelines/ballast.mojo has each day's peaks. By hand:
+#   docker exec scheduler morca backfill ballast 2011-01-01..2011-01-22
+[pipelines.ballast]
+enabled = false
+memory_gb = "auto"
+cpus = "auto"
 
 # The console (bin/console.mojo), as the stack runs it beside the UI
 # (morca docs/morca-toml.md, Apps). Declared so it gets MODULAR_API_KEY, for

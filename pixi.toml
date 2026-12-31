@@ -47,12 +47,12 @@ test-daily = { cmd = "sh scripts/test-daily.sh build/gharchive-main build/gharch
 # A day with hours missing, against an archive this machine serves: skipped,
 # recorded, looked for and loaded (needs `pixi run build`; no network).
 test-gaps = "sh scripts/test-gaps.sh"
-# Registers every pipeline of morca.toml, morca.dev.toml and morca.lab.toml
+# Registers every pipeline of morca.toml, alone and with an overlay like beta's,
 # into a fresh state, as a deploy does (needs `pixi run build`): a cycle or any
 # other registration failure fails CI rather than a deploy.
 test-register = "sh scripts/test-register.sh"
 # Dry-runs every `morca backfill` step of upgrade.toml against a state where
-# its pipelines have run before (morca.toml's and morca.dev.toml's; needs
+# its pipelines have run before (alone and with an overlay like beta's; needs
 # `pixi run build`): a step morca would refuse fails CI rather than a deploy.
 test-upgrade = "sh scripts/test-upgrade.sh"
 # Every tests/test_*.mojo, built once into one binary and each run as its
@@ -96,7 +96,7 @@ avro-mojo = { git = "https://github.com/magmalake/avro.mojo.git", rev = "c397024
 roaring-mojo = { git = "https://github.com/magmalake/roaring.mojo.git", rev = "f12b8a370a769d0698240e8d88809d92c14e06f4" }
 hashes-mojo = { git = "https://github.com/magmalake/hashes.mojo.git", rev = "979edcd0dcd487eaf0a768b36bc4b65fb18b67c1" }
 iceberg-mojo = { git = "https://github.com/magmalake/iceberg.mojo.git", rev = "a929dce843f53722c9c7366391d767927400b822" }
-morca-mojo = { git = "https://github.com/morca-dev/morca.git", rev = "2929674189e69f12c5c2b9b9d1f72eb5f9f67fde" }
+morca-mojo = { git = "https://github.com/morca-dev/morca.git", rev = "d59e0d55d46ca255bb2ab43d9d286f98ccfe9228" }
 # mojo_embed's sentence embeddings; brings max-core (its matmul kernels).
 encoder-mojo = { git = "https://github.com/magmalake/encoder.mojo.git", rev = "4c0888059412b4bfe464b3f595b22b954c836e6f" }
 postgresql = ">=18.4,<19"

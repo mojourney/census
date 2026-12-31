@@ -35,12 +35,6 @@ jobs:
       - run: pixi run test-gaps
       - run: pixi run test-register
       - run: pixi run test-upgrade
-      # morca.dev.toml (the dev stack's) has morca.toml's pipelines, without
-      # fills or a worker pool's placement, plus the dev-only ballast (#97).
-      - name: morca.dev.toml matches morca.toml
-        run: |
-          diff <(grep '^\[pipelines\.' morca.toml) <(grep '^\[pipelines\.' morca.dev.toml | grep -vx '\[pipelines\.ballast\]')
-          ! grep -nE '^[[:space:]]*(fills|fill_[a-z_]+|placement)[[:space:]]*=' morca.dev.toml
 
   # Build the image `morca aws push` builds, then run one hour of GH Archive
   # through the gharchive pipeline inside it: the Linux-only failures (a
@@ -117,12 +111,11 @@ jobs:
             org.opencontainers.image.revision=${{ github.sha }}
       - name: Size
         run: docker image ls gharchive-image --format '{{.Size}}'
-      # Both settings files as `morca register` checks them.
-      - name: morca config check, morca.toml, morca.dev.toml and morca.lab.toml
+      # As `morca register` checks it, alone and with an overlay like beta's.
+      - name: morca config check, morca.toml alone and with an overlay
         run: |
           docker run --rm gharchive-image config check /opt/morca/morca.toml
-          docker run --rm gharchive-image config check /opt/morca/morca.dev.toml
-          docker run --rm gharchive-image config check /opt/morca/morca.lab.toml
+          docker run --rm -v "$PWD/tests:/o:ro" gharchive-image config check /opt/morca/morca.toml --overlay /o/morca.overlay.toml
       - name: One hour of 2025-01-01 inside the image
         run: |
           docker run --rm --entrypoint sh \
