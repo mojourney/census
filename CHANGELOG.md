@@ -3,6 +3,10 @@
 The fragments in [changes/](changes/README.md) are written here at each
 release.
 
+## 1.53.1 - 2026-12-31
+
+- **Morca 0.57.1**: TLS to the object store comes from the `tls` package, so a server that closes a connection during a request is an error and no longer ends the process (#372).
+
 ## 1.53.0 - 2026-12-31
 
 - **Forge packages in search and the MCP tools**: `/api/search`, `/api/repos` and the MCP tools give each repo's mojo-forge packages, and `search_repos` and `list_repos` take `forge` to keep only the repos that have one (#370).
