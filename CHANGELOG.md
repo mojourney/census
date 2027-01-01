@@ -5,7 +5,7 @@ release.
 
 ## 1.53.1 - 2026-12-31
 
-- **Morca 0.57.1**: TLS to the object store comes from the `tls` package, so a server that closes a connection during a request is an error and no longer ends the process (#NNN).
+- **Morca 0.57.1**: TLS to the object store comes from the `tls` package, so a server that closes a connection during a request is an error and no longer ends the process (#372).
 
 ## 1.53.0 - 2026-12-31
 
